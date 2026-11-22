@@ -1,0 +1,203 @@
+const { DatabaseSync } = require('node:sqlite');
+const { dayKey } = require('./dates');
+
+// node:sqlite returns null-prototype rows; callers get plain objects.
+const plain = (rows) => rows.map((r) => ({ ...r }));
+
+const SCHEMA_VERSION = 3;
+
+function cleanName(name) {
+  const trimmed = String(name ?? '').trim();
+  if (!trimmed) throw new Error('名稱不能為空');
+  return trimmed;
+}
+
+// Version 2 introduced categories (類) above tasks. Data from the one-level
+// version is dropped rather than converted (decided with the user).
+// Version 3 added a user-chosen order (position) to categories and tasks.
+function migrate(db) {
+  const { user_version: version } = db.prepare('PRAGMA user_version').get();
+  if (version < 2) db.exec('DROP TABLE IF EXISTS units; DROP TABLE IF EXISTS tasks; DROP TABLE IF EXISTS categories;');
+  db.exec(`
+    -- Deleted categories/tasks are only hidden (deleted = 1) so past days keep their names.
+    CREATE TABLE IF NOT EXISTS categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0,
+      position INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category_id INTEGER NOT NULL REFERENCES categories(id),
+      name TEXT NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0,
+      position INTEGER NOT NULL DEFAULT 0
+    );
+    -- started_at/ended_at are NULL for units added by hand.
+    CREATE TABLE IF NOT EXISTS units (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category_id INTEGER NOT NULL REFERENCES categories(id),
+      task_id INTEGER REFERENCES tasks(id),
+      day TEXT NOT NULL,
+      started_at INTEGER,
+      ended_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS units_day ON units(day);
+  `);
+  if (version === 2) {
+    // Keep everything; the existing creation order becomes the starting order.
+    db.exec(`
+      ALTER TABLE categories ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE tasks ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+      UPDATE categories SET position = id;
+      UPDATE tasks SET position = id;
+    `);
+  }
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+}
+
+function createStore(dbPath) {
+  const db = new DatabaseSync(dbPath);
+  migrate(db);
+
+  // Get-or-create within a scope: an active row with the name wins; otherwise a
+  // deleted one is brought back; otherwise a new row is inserted.
+  function getOrCreate(table, scopeSql, scopeArgs, name, insert) {
+    const clean = cleanName(name);
+    const match = db
+      .prepare(`SELECT id, name, deleted FROM ${table} WHERE ${scopeSql} AND name = ? ORDER BY deleted, id DESC LIMIT 1`)
+      .get(...scopeArgs, clean);
+    if (match) {
+      if (match.deleted) db.prepare(`UPDATE ${table} SET deleted = 0 WHERE id = ?`).run(match.id);
+      return { id: match.id, name: match.name };
+    }
+    return { id: Number(insert(clean).lastInsertRowid), name: clean };
+  }
+
+  function rename(table, scopeColumn, id, name) {
+    const clean = cleanName(name);
+    const clash = db
+      .prepare(
+        `SELECT 1 FROM ${table} WHERE deleted = 0 AND id != ? AND name = ?
+           AND ${scopeColumn} IS (SELECT ${scopeColumn} FROM ${table} WHERE id = ?)`,
+      )
+      .get(id, clean, id);
+    if (clash) throw new Error(`「${clean}」已存在`);
+    db.prepare(`UPDATE ${table} SET name = ? WHERE id = ?`).run(clean, id);
+  }
+
+  return {
+    addCategory(name) {
+      return getOrCreate('categories', '1 = 1', [], name, (clean) =>
+        db.prepare('INSERT INTO categories (name, position) VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM categories))').run(clean),
+      );
+    },
+
+    listCategories() {
+      return plain(db.prepare('SELECT id, name FROM categories WHERE deleted = 0 ORDER BY position, id').all());
+    },
+
+    // ids in the wanted order; each gets its index as position.
+    reorderCategories(ids) {
+      const set = db.prepare('UPDATE categories SET position = ? WHERE id = ?');
+      ids.forEach((id, i) => set.run(i + 1, id));
+    },
+
+    renameCategory(id, name) {
+      // Categories have no parent; NULL IS NULL matches every category.
+      rename('categories', 'NULL', id, name);
+    },
+
+    deleteCategory(id) {
+      db.prepare('UPDATE categories SET deleted = 1 WHERE id = ?').run(id);
+    },
+
+    addTask(categoryId, name) {
+      return getOrCreate('tasks', 'category_id = ?', [categoryId], name, (clean) =>
+        db
+          .prepare(
+            `INSERT INTO tasks (category_id, name, position)
+             VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks WHERE category_id = ?))`,
+          )
+          .run(categoryId, clean, categoryId),
+      );
+    },
+
+    listTasks(categoryId) {
+      return plain(db.prepare('SELECT id, name FROM tasks WHERE category_id = ? AND deleted = 0 ORDER BY position, id').all(categoryId));
+    },
+
+    // ids (all from one category) in the wanted order.
+    reorderTasks(ids) {
+      const set = db.prepare('UPDATE tasks SET position = ? WHERE id = ?');
+      ids.forEach((id, i) => set.run(i + 1, id));
+    },
+
+    renameTask(id, name) {
+      rename('tasks', 'category_id', id, name);
+    },
+
+    deleteTask(id) {
+      db.prepare('UPDATE tasks SET deleted = 1 WHERE id = ?').run(id);
+    },
+
+    recordUnit({ categoryId, taskId = null, startedAt, endedAt }) {
+      db.prepare('INSERT INTO units (category_id, task_id, day, started_at, ended_at) VALUES (?, ?, ?, ?, ?)').run(
+        categoryId,
+        taskId,
+        dayKey(startedAt),
+        startedAt.getTime(),
+        endedAt.getTime(),
+      );
+    },
+
+    addManualUnit({ date, categoryId, taskId = null }) {
+      db.prepare('INSERT INTO units (category_id, task_id, day) VALUES (?, ?, ?)').run(categoryId, taskId, date);
+    },
+
+    // Removes one unit (the most recently added) matching day + category + task. Returns whether one was removed.
+    removeUnit({ date, categoryId, taskId = null }) {
+      const { changes } = db
+        .prepare(
+          `DELETE FROM units WHERE id = (
+             SELECT id FROM units WHERE day = ? AND category_id = ? AND task_id IS ? ORDER BY id DESC LIMIT 1)`,
+        )
+        .run(date, categoryId, taskId);
+      return changes > 0;
+    },
+
+    // Per category in the user's order, with a breakdown by task; units without a task come last.
+    getDay(date) {
+      const rows = db
+        .prepare(
+          `SELECT c.id AS categoryId, c.name AS categoryName, t.id AS taskId, t.name AS taskName, COUNT(*) AS units
+           FROM units u
+           JOIN categories c ON c.id = u.category_id
+           LEFT JOIN tasks t ON t.id = u.task_id
+           WHERE u.day = ?
+           GROUP BY c.id, t.id
+           ORDER BY c.position, c.id, (t.id IS NULL), t.position, t.id`,
+        )
+        .all(date);
+      const byId = new Map();
+      for (const r of rows) {
+        if (!byId.has(r.categoryId)) byId.set(r.categoryId, { categoryId: r.categoryId, name: r.categoryName, units: 0, tasks: [] });
+        const cat = byId.get(r.categoryId);
+        cat.units += r.units;
+        cat.tasks.push({ taskId: r.taskId, name: r.taskName, units: r.units });
+      }
+      const byCategory = [...byId.values()];
+      return { date, totalUnits: byCategory.reduce((n, c) => n + c.units, 0), byCategory };
+    },
+
+    listDays() {
+      return plain(db.prepare('SELECT day AS date, COUNT(*) AS units FROM units GROUP BY day ORDER BY day DESC').all());
+    },
+
+    close() {
+      db.close();
+    },
+  };
+}
+
+module.exports = { createStore };

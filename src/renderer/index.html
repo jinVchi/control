@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>Control</title>
+    <link rel="icon" href="../../assets/icon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1><img class="logo" src="../../assets/icon.svg" alt="" />Control</h1>
+      <nav class="tabs">
+        <button class="tab active" data-view="today">今天</button>
+        <button class="tab" data-view="history">歷史</button>
+        <button class="tab" data-view="manage">管理</button>
+      </nav>
+    </header>
+
+    <div id="flash" class="flash" hidden></div>
+
+    <main>
+      <section id="view-today" class="view">
+        <div class="today-grid">
+          <div class="card timer-card">
+            <div id="timer-idle">
+              <p class="muted">選一個類，開始一個單位</p>
+              <div class="clock dim" id="idle-clock">30:00</div>
+            </div>
+            <div id="timer-running" hidden>
+              <p class="running-task" id="running-task"></p>
+              <div class="clock" id="clock">30:00</div>
+              <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+              <div class="timer-actions">
+                <button class="btn" id="pause-btn">暫停</button>
+                <button class="btn ghost" id="cancel-btn">停止（不記錄）</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>開始作業</h2>
+            <div class="field-label">類 <span class="muted small">（必選）</span></div>
+            <div id="category-chips" class="chips"></div>
+            <form id="new-category-form" class="inline-form" hidden>
+              <input id="new-category-input" class="text-input" type="text" placeholder="新類名稱，例如：英語" maxlength="30" autocomplete="off" />
+              <button class="btn small" type="submit">加入</button>
+              <button class="btn small ghost" type="button" id="new-category-cancel">取消</button>
+            </form>
+
+            <label class="field-label" for="task-input">任務 <span class="muted small">（可選，選擇或輸入新任務）</span></label>
+            <input id="task-input" class="text-input" type="text" list="task-options" placeholder="例如：AWS學習，可留空" maxlength="60" autocomplete="off" />
+            <datalist id="task-options"></datalist>
+
+            <button class="btn wide-btn" id="start-btn" disabled>開始</button>
+          </div>
+
+          <div class="card wide">
+            <div class="day-head">
+              <h2>今天的單位</h2>
+              <span class="total" id="today-total">0 個單位</span>
+            </div>
+            <div id="today-detail"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-history" class="view" hidden>
+        <div class="history-grid">
+          <div class="card">
+            <h2>日期</h2>
+            <ul id="day-list" class="day-list"></ul>
+            <p id="days-empty" class="muted small">還沒有記錄。</p>
+          </div>
+          <div class="card">
+            <div class="day-head">
+              <h2 id="history-title">選一天</h2>
+              <span class="total" id="history-total"></span>
+            </div>
+            <div id="history-detail"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-manage" class="view" hidden>
+        <div class="card">
+          <h2>類與任務</h2>
+          <p class="muted small">刪除只會從選單中隱藏，已記錄的單位仍保留在歷史裡。再建立同名的類或任務會把它找回來。</p>
+          <form id="manage-category-form" class="inline-form">
+            <input id="manage-category-input" class="text-input" type="text" placeholder="新類名稱" maxlength="30" autocomplete="off" />
+            <button class="btn small" type="submit">新增類</button>
+          </form>
+          <div id="manage-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

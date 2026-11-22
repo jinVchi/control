@@ -1,0 +1,18 @@
+{
+  "name": "focus-units",
+  "version": "0.1.0",
+  "description": "30-minute focus units tracker",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "electron scripts/build-icon.js",
+    "test": "node --test --no-warnings \"tests/**/*.test.js\"",
+    "package": "electron-packager . Control --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --asar --ignore=\"^/(tests|scripts|dist)($|/)\" --win32metadata.ProductName=Control --win32metadata.FileDescription=Control",
+    "e2e": "node --test --test-concurrency=1 \"tests/e2e/**/*.e2e.js\""
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^45.4.1"
+  }
+}

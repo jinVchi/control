@@ -1,0 +1,242 @@
+// End-to-end: the real app, headless. Run with `npm run e2e`.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { launchApp, sleep } = require('./harness');
+
+const UNIT_SECONDS = 3;
+const q = JSON.stringify;
+
+// --- page helpers ---
+const fill = (app, selector, value) =>
+  app.evaluate(`(() => { const i = document.querySelector(${q(selector)}); i.value = ${q(value)}; i.dispatchEvent(new Event('change')); })()`);
+const submit = (app, selector) => app.evaluate(`document.querySelector(${q(selector)}).requestSubmit()`);
+// The manage list is the last thing redrawn after an edit, so waiting on it means the whole page is up to date.
+const manageHas = (app, name) => app.evaluate(`!!document.querySelector(${q(`.manage-block[data-category=${q(name)}]`)})`);
+const chipNames = (app) => app.evaluate(`[...document.querySelectorAll('#category-chips .chip:not(.add)')].map((c) => c.textContent)`);
+// Day view as plain data: [{ category, count, tasks: [{ name, count }] }]
+const dayView = (app, container) =>
+  app.evaluate(`[...document.querySelectorAll('${container} .cat-block')].map((b) => ({
+    category: b.dataset.category,
+    count: Number(b.querySelector('.cat-count').textContent),
+    tasks: [...b.querySelectorAll('.task-row')].map((r) => ({ name: r.querySelector('.task-name').textContent, count: r.querySelector('.count').textContent })),
+  }))`);
+
+// Drags one element onto another with the page's own drag-and-drop events, dropping on the
+// top ('before') or bottom ('after') edge of the target.
+const drag = (app, fromSelector, toSelector, where = 'before') =>
+  app.evaluate(`(() => {
+    const from = document.querySelector(${q(fromSelector)});
+    const to = document.querySelector(${q(toSelector)});
+    const r = to.getBoundingClientRect();
+    const at = { bubbles: true, cancelable: true, dataTransfer: new DataTransfer(), clientY: ${q(where)} === 'before' ? r.top + 1 : r.bottom - 1 };
+    from.dispatchEvent(new DragEvent('dragstart', at));
+    to.dispatchEvent(new DragEvent('dragover', at));
+    to.dispatchEvent(new DragEvent('drop', at));
+    from.dispatchEvent(new DragEvent('dragend', at));
+  })()`);
+
+async function createCategoryFromChips(app, name) {
+  await app.click('#add-category-chip');
+  await fill(app, '#new-category-input', name);
+  await submit(app, '#new-category-form');
+  await app.waitFor(async () => (await chipNames(app)).includes(name), { what: `category ${name}` });
+}
+
+async function openTab(app, view) {
+  await app.click(`[data-view=${view}]`);
+  await app.waitFor(() => app.evaluate(`!document.getElementById('view-${view}').hidden`), { what: `${view} tab` });
+}
+
+async function addCategoryInManage(app, name) {
+  await openTab(app, 'manage');
+  await fill(app, '#manage-category-input', name);
+  await submit(app, '#manage-category-form');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector('.manage-block[data-category=${q(name)}]')`), { what: `manage ${name}` });
+}
+
+test('pick a category, type a new task, run a unit: it is counted under the category and announced', async (t) => {
+  const app = await launchApp({ unitMinutes: UNIT_SECONDS / 60 });
+  t.after(() => app.close());
+
+  assert.equal(await app.evaluate(`document.getElementById('start-btn').disabled`), true, 'cannot start without a category');
+
+  await createCategoryFromChips(app, '技術');
+  assert.equal(await app.evaluate(`document.querySelector('.chip.active')?.textContent`), '技術', 'new category is selected');
+  await fill(app, '#task-input', 'AWS學習');
+  await app.click('#start-btn');
+
+  await app.waitFor(async () => (await app.text('#running-task')) === '技術 · AWS學習', { what: 'timer running' });
+  assert.equal(await app.evaluate(`document.getElementById('start-btn').disabled`), true, 'cannot start a second unit');
+  t.diagnostic(`screenshot: ${await app.screenshot('running')}`);
+
+  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', {
+    timeout: (UNIT_SECONDS + 5) * 1000,
+    what: 'unit recorded',
+  });
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '技術', count: 1, tasks: [{ name: 'AWS學習', count: '×1' }] }]);
+  assert.equal(app.notifications.length, 1);
+  assert.match(app.notifications[0].body, /技術 · AWS學習/);
+  assert.deepEqual(
+    await app.evaluate(`[...document.querySelectorAll('#task-options option')].map((o) => o.value)`),
+    ['AWS學習'],
+    'the typed task is now offered for this category',
+  );
+  t.diagnostic(`screenshot: ${await app.screenshot('today')}`);
+
+  await openTab(app, 'history');
+  await app.waitFor(async () => (await app.text('#history-total')) === '1 個單位', { what: 'history detail' });
+});
+
+test('a unit stopped early is not recorded or announced', async (t) => {
+  const app = await launchApp({ unitMinutes: UNIT_SECONDS / 60 });
+  t.after(() => app.close());
+
+  await createCategoryFromChips(app, '英語');
+  await app.click('#start-btn');
+  await app.waitFor(async () => (await app.text('#running-task')) === '英語', { what: 'timer running (no task)' });
+
+  await app.evaluate(`window.confirm = () => true`);
+  await app.click('#cancel-btn');
+  await app.waitFor(() => app.evaluate(`document.getElementById('timer-running').hidden`), { what: 'timer stopped' });
+
+  await sleep((UNIT_SECONDS + 1.5) * 1000);
+  assert.equal(await app.text('#today-total'), '0 個單位');
+  assert.deepEqual(app.notifications, []);
+});
+
+test('units can be added and removed by hand to fix the day', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await addCategoryInManage(app, '英語');
+  await openTab(app, 'today');
+  await app.waitFor(() => app.evaluate(`[...document.querySelectorAll('#today-detail .add-category option')].some((o) => o.textContent === '英語')`), {
+    what: 'category in add form',
+  });
+
+  const englishId = await app.evaluate(`[...document.querySelectorAll('#today-detail .add-category option')].find((o) => o.textContent === '英語').value`);
+  await fill(app, '#today-detail .add-category', englishId);
+  await submit(app, '#today-detail .add-unit-form');
+  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'manual unit' });
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '英語', count: 1, tasks: [{ name: '（未指定任務）', count: '×1' }] }]);
+
+  await app.click('#today-detail .task-row [data-action=add]');
+  await app.waitFor(async () => (await app.text('#today-total')) === '2 個單位', { what: '+ adds one' });
+  t.diagnostic(`screenshot: ${await app.screenshot('manual')}`);
+
+  await app.click('#today-detail .task-row [data-action=remove]');
+  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: '− removes one' });
+  await app.click('#today-detail .task-row [data-action=remove]');
+  await app.waitFor(async () => (await app.text('#today-total')) === '0 個單位', { what: 'back to zero' });
+  assert.deepEqual(await dayView(app, '#today-detail'), []);
+});
+
+test('renaming and deleting a category updates the pickers but keeps the day record', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await createCategoryFromChips(app, '技術');
+  await app.evaluate(`(async () => {
+    const [c] = await api.listCategories();
+    await api.addUnit({ date: await api.today(), categoryId: c.id, taskName: 'React學習' });
+  })()`);
+  await addCategoryInManage(app, '日語'); // refreshes everything, including today's units
+
+  // rename 技術 → 編程
+  await app.click('.manage-block[data-category="技術"] .manage-row.category [data-action=rename]');
+  await fill(app, '.manage-block[data-category="技術"] .rename-input', '編程');
+  await app.click('.manage-block[data-category="技術"] [data-action=save]');
+  await app.waitFor(() => manageHas(app, '編程'), { what: 'rename redrawn' });
+  assert.deepEqual(await chipNames(app), ['編程', '日語']);
+
+  // renaming onto an existing name is refused with a message
+  await app.click('.manage-block[data-category="日語"] .manage-row.category [data-action=rename]');
+  await fill(app, '.manage-block[data-category="日語"] .rename-input', '編程');
+  await app.click('.manage-block[data-category="日語"] [data-action=save]');
+  await app.waitFor(async () => /已存在/.test((await app.text('#flash')) ?? ''), { what: 'duplicate-name message' });
+
+  // delete 編程: gone from the chips, still in today's record
+  await app.evaluate(`window.confirm = () => true`);
+  await app.click('.manage-block[data-category="編程"] .manage-row.category [data-action=delete]');
+  await app.waitFor(async () => !(await manageHas(app, '編程')), { what: 'delete redrawn' });
+  assert.deepEqual(await chipNames(app), ['日語']);
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '編程', count: 1, tasks: [{ name: 'React學習', count: '×1' }] }]);
+  t.diagnostic(`screenshot: ${await app.screenshot('manage')}`);
+});
+
+test('the Today view moves to the new day at 2 AM by itself', async (t) => {
+  // App clock starts 3 seconds before 2 AM; the unit added now belongs to the day before.
+  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T01:59:57' } });
+  t.after(() => app.close());
+
+  await app.evaluate(`(async () => {
+    const c = await api.addCategory('英語');
+    await api.addUnit({ date: await api.today(), categoryId: c.id });
+  })()`);
+  await addCategoryInManage(app, '日語'); // refreshes the Today view
+  await openTab(app, 'today');
+  assert.equal(await app.text('#today-total'), '1 個單位', 'before 2 AM the unit counts as today');
+
+  await app.waitFor(async () => (await app.text('#today-total')) === '0 個單位', { timeout: 8000, what: 'Today view to roll over' });
+  assert.equal(await app.evaluate(`api.today()`), '2026-11-21');
+});
+
+test('dragging in Manage reorders categories and tasks, and the Today page follows', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await app.evaluate(`(async () => {
+    const tech = await api.addCategory('技術');
+    await api.addCategory('英語');
+    await api.addCategory('日語');
+    const date = await api.today();
+    await api.addUnit({ date, categoryId: tech.id, taskName: 'AWS' });
+    await api.addUnit({ date, categoryId: tech.id, taskName: 'React' });
+  })()`);
+  await addCategoryInManage(app, '數學'); // refreshes everything
+  assert.deepEqual(await chipNames(app), ['技術', '英語', '日語', '數學']);
+
+  const block = (name) => `.manage-block[data-category=${q(name)}]`;
+  await drag(app, `${block('日語')} .manage-row.category`, block('技術'), 'before');
+  await app.waitFor(async () => (await chipNames(app)).join() === '日語,技術,英語,數學', { what: 'chips in the new order' });
+  await app.waitFor(() => manageHas(app, '日語'), { what: 'manage redrawn' });
+
+  await drag(app, `${block('技術')} .manage-row.task[data-name="AWS"]`, `${block('技術')} .manage-row.task[data-name="React"]`, 'after');
+  await app.waitFor(async () => (await dayView(app, '#today-detail'))[0]?.tasks.map((x) => x.name).join() === 'React,AWS', {
+    what: "today's tasks in the new order",
+  });
+  t.diagnostic(`screenshot: ${await app.screenshot('reorder')}`);
+
+  await app.click(`#category-chips .chip[data-category="技術"]`);
+  await app.waitFor(
+    async () => (await app.evaluate(`[...document.querySelectorAll('#task-options option')].map((o) => o.value).join()`)) === 'React,AWS',
+    { what: 'task picker in the new order' },
+  );
+});
+
+test('pausing stops the countdown; resuming finishes the unit', async (t) => {
+  const app = await launchApp({ unitMinutes: UNIT_SECONDS / 60 });
+  t.after(() => app.close());
+
+  await createCategoryFromChips(app, '英語');
+  await app.click('#start-btn');
+  await app.waitFor(async () => (await app.text('#running-task')) === '英語', { what: 'timer running' });
+
+  await app.click('#pause-btn');
+  await app.waitFor(async () => (await app.text('#pause-btn')) === '繼續', { what: 'paused' });
+  const frozen = await app.text('#clock');
+  t.diagnostic(`screenshot: ${await app.screenshot('paused')}`);
+
+  await sleep((UNIT_SECONDS + 1.5) * 1000);
+  assert.equal(await app.text('#clock'), frozen, 'clock does not move while paused');
+  assert.equal(await app.text('#today-total'), '0 個單位');
+  assert.deepEqual(app.notifications, []);
+
+  await app.click('#pause-btn');
+  await app.waitFor(async () => (await app.text('#pause-btn')) === '暫停', { what: 'resumed' });
+  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', {
+    timeout: (UNIT_SECONDS + 5) * 1000,
+    what: 'unit recorded after resuming',
+  });
+  assert.equal(app.notifications.length, 1);
+});

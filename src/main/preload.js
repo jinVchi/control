@@ -1,0 +1,29 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const call = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
+
+contextBridge.exposeInMainWorld('api', {
+  listCategories: call('categories:list'),
+  addCategory: call('categories:add'),
+  renameCategory: call('categories:rename'),
+  deleteCategory: call('categories:delete'),
+  reorderCategories: call('categories:reorder'), // [id, ...] in the wanted order
+  listTasks: call('tasks:list'),
+  addTask: call('tasks:add'),
+  renameTask: call('tasks:rename'),
+  deleteTask: call('tasks:delete'),
+  reorderTasks: call('tasks:reorder'), // [id, ...] of one category, in the wanted order
+  // choice = { categoryId, taskName? }  (taskName may be new; it is created on the fly)
+  startUnit: call('timer:start'),
+  cancelUnit: call('timer:cancel'),
+  togglePause: call('timer:toggle-pause'), // pause a counting unit or resume a paused one
+  timerState: call('timer:state'),
+  addUnit: call('units:add'), // { date, categoryId, taskName? }
+  removeUnit: call('units:remove'), // { date, categoryId, taskId }
+  today: call('days:today'),
+  listDays: call('days:list'),
+  getDay: call('days:get'),
+  onTick: (cb) => ipcRenderer.on('timer:tick', (_e, state) => cb(state)),
+  onUnitCompleted: (cb) => ipcRenderer.on('unit:completed', (_e, info) => cb(info)),
+  onDayChanged: (cb) => ipcRenderer.on('day:changed', (_e, day) => cb(day)),
+});

@@ -1,0 +1,190 @@
+const path = require('node:path');
+const os = require('node:os');
+const fs = require('node:fs');
+const { app, BrowserWindow, ipcMain } = require('electron');
+const { createStore } = require('../core/store');
+const { createTimer } = require('../core/timer');
+const { dayKey } = require('../core/dates');
+const { showCompletionPopup } = require('./notify');
+const { ensureStartMenuShortcut } = require('./shortcut');
+const { createTray } = require('./tray');
+const { HEADLESS } = require('./env');
+const clock = require('./clock');
+
+// FOCUS_UNIT_MINUTES lets you shorten a unit for manual testing (e.g. 0.1 = 6 seconds).
+const UNIT_MINUTES = Number(process.env.FOCUS_UNIT_MINUTES) || 30;
+
+const ICON_ICO = path.join(__dirname, '..', '..', 'assets', 'icon.ico');
+
+let win;
+let store;
+let tray;
+let quitting = false;
+const timer = createTimer({ durationMs: UNIT_MINUTES * 60 * 1000, now: clock.now });
+const today = () => dayKey(new Date(clock.now()));
+let lastToday = null;
+
+// What is being timed: the category (required) and an optional task, with names for display.
+function resolveWork({ categoryId, taskName }) {
+  const category = store.listCategories().find((c) => c.id === categoryId);
+  if (!category) throw new Error('請先選擇一個類');
+  const task = String(taskName ?? '').trim() ? store.addTask(category.id, taskName) : null;
+  return { categoryId: category.id, categoryName: category.name, taskId: task?.id ?? null, taskName: task?.name ?? null };
+}
+
+const workLabel = (w) => (w.taskName ? `${w.categoryName} · ${w.taskName}` : w.categoryName);
+
+function timerState() {
+  const s = timer.state();
+  return s.running
+    ? { running: true, paused: s.paused, label: workLabel(s.work), remainingMs: s.remainingMs, unitMinutes: UNIT_MINUTES }
+    : { running: false, unitMinutes: UNIT_MINUTES };
+}
+
+function tick() {
+  if (timer.isDue()) {
+    const { work, startedAt, endedAt } = timer.finish();
+    store.recordUnit({ categoryId: work.categoryId, taskId: work.taskId, startedAt, endedAt });
+    win?.webContents.send('unit:completed', { label: workLabel(work) });
+    showCompletionPopup(workLabel(work), UNIT_MINUTES);
+  }
+  // Days start at 2 AM; tell the page when one begins so "today" moves on by itself.
+  const day = today();
+  if (lastToday !== null && day !== lastToday) win?.webContents.send('day:changed', day);
+  lastToday = day;
+  const state = timerState();
+  win?.webContents.send('timer:tick', state);
+  tray?.update(state);
+}
+
+// Pause a counting unit, or resume a paused one. Pushes the new state out at once.
+function togglePause() {
+  if (timer.state().paused) timer.resume();
+  else timer.pause();
+  tick();
+  return timerState();
+}
+
+function showWindow() {
+  if (!win) createWindow();
+  if (HEADLESS) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function quit() {
+  quitting = true;
+  app.quit();
+}
+
+function registerIpc() {
+  ipcMain.handle('categories:list', () => store.listCategories());
+  ipcMain.handle('categories:add', (_e, name) => store.addCategory(name));
+  ipcMain.handle('categories:rename', (_e, id, name) => store.renameCategory(id, name));
+  ipcMain.handle('categories:delete', (_e, id) => store.deleteCategory(id));
+  ipcMain.handle('categories:reorder', (_e, ids) => store.reorderCategories(ids));
+  ipcMain.handle('tasks:list', (_e, categoryId) => store.listTasks(categoryId));
+  ipcMain.handle('tasks:add', (_e, categoryId, name) => store.addTask(categoryId, name));
+  ipcMain.handle('tasks:rename', (_e, id, name) => store.renameTask(id, name));
+  ipcMain.handle('tasks:delete', (_e, id) => store.deleteTask(id));
+  ipcMain.handle('tasks:reorder', (_e, ids) => store.reorderTasks(ids));
+  ipcMain.handle('timer:start', (_e, choice) => {
+    if (timer.state().running) throw new Error('已有作業在計時');
+    timer.start(resolveWork(choice));
+    return timerState();
+  });
+  ipcMain.handle('timer:cancel', () => {
+    timer.cancel();
+    return timerState();
+  });
+  ipcMain.handle('timer:toggle-pause', () => togglePause());
+  ipcMain.handle('timer:state', () => timerState());
+  ipcMain.handle('units:add', (_e, { date, ...choice }) => {
+    const work = resolveWork(choice);
+    store.addManualUnit({ date, categoryId: work.categoryId, taskId: work.taskId });
+  });
+  ipcMain.handle('units:remove', (_e, unit) => store.removeUnit(unit));
+  ipcMain.handle('days:today', () => today());
+  ipcMain.handle('days:list', () => store.listDays());
+  ipcMain.handle('days:get', (_e, date) => store.getDay(date));
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    show: !HEADLESS,
+    width: 960,
+    height: 680,
+    minWidth: 720,
+    minHeight: 520,
+    title: 'Control',
+    icon: ICON_ICO,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      offscreen: HEADLESS, // render without a window on screen
+    },
+  });
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  // Closing the window keeps Control running in the tray (silently) so the timer continues.
+  win.on('close', (e) => {
+    if (quitting) return;
+    e.preventDefault();
+    win.hide();
+  });
+  win.on('closed', () => {
+    win = null;
+  });
+}
+
+// FOCUS_DATA_DIR keeps test runs away from real data; headless runs always get a throwaway folder.
+if (process.env.FOCUS_DATA_DIR) {
+  app.setPath('userData', process.env.FOCUS_DATA_DIR);
+} else if (HEADLESS) {
+  app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'control-headless-')));
+}
+
+// Windows only shows toasts for apps with an AppUserModelID (see shortcut.js).
+// Dev runs (npm start) use their own ID: dev Electron writes its own iconless
+// "Electron.lnk" for its ID, which would otherwise hijack the packaged app's icon.
+const APP_ID = app.isPackaged ? 'local.control' : 'local.control.dev';
+app.setAppUserModelId(APP_ID);
+
+// One instance per data folder: launching again just brings back the existing window.
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+}
+app.on('second-instance', () => showWindow());
+
+app.whenReady().then(() => {
+  // Only the packaged Control.exe owns the Start Menu entry; its icon is embedded in the exe.
+  if (app.isPackaged && !HEADLESS) ensureStartMenuShortcut(APP_ID, 'Control', process.execPath);
+  store = createStore(path.join(app.getPath('userData'), 'focus-units.db'));
+  registerIpc();
+  createWindow();
+  if (!HEADLESS) {
+    tray = createTray({
+      iconPath: ICON_ICO,
+      onShow: showWindow,
+      onTogglePause: togglePause,
+      onCancel: () => timer.cancel(),
+      onQuit: quit,
+    });
+  }
+  tick();
+  setInterval(tick, 1000);
+});
+
+// Stay alive in the tray even with no window; showWindow() recreates it.
+app.on('window-all-closed', () => {});
+
+app.on('before-quit', () => {
+  quitting = true;
+});
+
+app.on('will-quit', () => {
+  tray?.destroy();
+  store?.close();
+});
