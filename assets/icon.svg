@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <!-- Ring + caps span x 22..217 (opening on the right); shift right so the shape is optically centered. -->
-  <g transform="translate(8.3 0)">
+  <g transform="translate(8.3 0)" fill="none" stroke="#2563eb" stroke-linecap="round" stroke-linejoin="round">
     <!-- C-shaped clock face: ring open on the right -->
-    <path d="M203.36 75.23 A92 92 0 1 0 203.36 180.77" fill="none" stroke="#2563eb" stroke-width="28" stroke-linecap="round"/>
-    <!-- hands: minute to 12, hour toward the opening -->
-    <path d="M128 128 V68 M128 128 H168" fill="none" stroke="#2563eb" stroke-width="20" stroke-linecap="round"/>
-    <circle cx="128" cy="128" r="14" fill="#2563eb"/>
+    <path d="M203.36 75.23 A92 92 0 1 0 203.36 180.77" stroke-width="28"/>
+    <!-- Hands as a check mark: hour hand on the left, minute hand on the right ending at the C's upper-right end -->
+    <path d="M82 120 L116 154 L203.36 75.23" stroke-width="24"/>
   </g>
 </svg>
