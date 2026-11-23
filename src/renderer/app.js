@@ -110,7 +110,7 @@ $('new-category-form').addEventListener('submit', async (e) => {
   if (!created) return;
   $('new-category-input').value = '';
   $('new-category-form').hidden = true;
-  await refreshCategories();
+  await refreshEverything(); // the manual-add pickers and the 管理 list show categories too
   await selectCategory(created.id);
 });
 $('new-category-cancel').addEventListener('click', () => {

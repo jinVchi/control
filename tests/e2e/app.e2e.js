@@ -87,6 +87,17 @@ test('pick a category, type a new task, run a unit: it is counted under the cate
   await app.waitFor(async () => (await app.text('#history-total')) === '1 個單位', { what: 'history detail' });
 });
 
+test('a category added from the chips shows up in the manual-add picker right away', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await createCategoryFromChips(app, '掃除');
+  await app.waitFor(
+    () => app.evaluate(`[...document.querySelectorAll('#today-detail .add-category option')].some((o) => o.textContent === '掃除')`),
+    { what: 'new category in the manual-add picker' },
+  );
+});
+
 test('a unit stopped early is not recorded or announced', async (t) => {
   const app = await launchApp({ unitMinutes: UNIT_SECONDS / 60 });
   t.after(() => app.close());
