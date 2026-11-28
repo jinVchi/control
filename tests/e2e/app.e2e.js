@@ -251,3 +251,49 @@ test('pausing stops the countdown; resuming finishes the unit', async (t) => {
   });
   assert.equal(app.notifications.length, 1);
 });
+
+test('rewards: set them up in edit mode, redeem one with the balance, and the unit record stays', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await app.evaluate(`(async () => {
+    const c = await api.addCategory('技術');
+    const date = await api.today();
+    for (let i = 0; i < 5; i++) await api.addUnit({ date, categoryId: c.id });
+  })()`);
+  await openTab(app, 'rewards');
+  await app.waitFor(async () => (await app.text('#reward-balance')) === '5', { what: 'balance of 5' });
+
+  // edit mode: add two rewards
+  await app.click('#rewards-edit-btn');
+  for (const [name, price] of [['看電影', '3'], ['旅行', '10']]) {
+    await fill(app, '#reward-name-input', name);
+    await fill(app, '#reward-price-input', price);
+    await submit(app, '#reward-add-form');
+    await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(`.reward-row[data-name=${q(name)}]`)})`), { what: `reward ${name}` });
+  }
+  await app.click('#rewards-edit-btn');
+  await app.waitFor(() => app.evaluate(`document.getElementById('reward-add-form').hidden`), { what: 'edit mode off' });
+
+  const redeemBtn = (name) => `.reward-row[data-name=${q(name)}] [data-action=redeem]`;
+  assert.equal(await app.evaluate(`document.querySelector(${q(redeemBtn('看電影'))}).disabled`), false);
+  assert.equal(await app.evaluate(`document.querySelector(${q(redeemBtn('旅行'))}).disabled`), true, 'too expensive');
+
+  await app.evaluate(`window.confirm = () => true`);
+  await app.click(redeemBtn('看電影'));
+  await app.waitFor(async () => (await app.text('#reward-balance')) === '2', { what: 'balance after redeeming' });
+  assert.match(await app.text('#redemption-list'), /看電影/);
+  assert.equal(await app.evaluate(`api.today().then(api.getDay).then((d) => d.totalUnits)`), 5, 'completed units are not removed');
+  t.diagnostic(`screenshot: ${await app.screenshot('rewards')}`);
+
+  // edit a price in edit mode
+  await app.click('#rewards-edit-btn');
+  await fill(app, '.reward-row[data-name="看電影"] .reward-price-edit', '2');
+  t.diagnostic(`screenshot: ${await app.screenshot('rewards-editing')}`);
+  await app.click('#rewards-edit-btn');
+  await app.waitFor(async () => /2 單位/.test((await app.text('.reward-row[data-name="看電影"] .reward-price')) ?? ''), { what: 'new price' });
+
+  // undo the redemption: the units come back
+  await app.click('#redemption-list [data-action=undo]');
+  await app.waitFor(async () => (await app.text('#reward-balance')) === '5', { what: 'balance after undo' });
+});

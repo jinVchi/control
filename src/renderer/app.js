@@ -261,6 +261,7 @@ async function refreshHistory() {
 async function refreshDays() {
   await refreshToday();
   if (!$('view-history').hidden) await refreshHistory();
+  if (!$('view-rewards').hidden) await refreshRewards(); // a finished or hand-added unit changes the balance
 }
 
 // ---------- Manage ----------
@@ -417,6 +418,7 @@ async function refreshEverything() {
   await refreshCategories();
   await refreshToday();
   if (!$('view-history').hidden) await refreshHistory();
+  if (!$('view-rewards').hidden) await refreshRewards();
   if (!$('view-manage').hidden) await refreshManage();
 }
 
@@ -424,8 +426,9 @@ async function refreshEverything() {
 for (const tab of document.querySelectorAll('.tab')) {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
-    for (const view of ['today', 'history', 'manage']) $(`view-${view}`).hidden = tab.dataset.view !== view;
+    for (const view of ['today', 'history', 'rewards', 'manage']) $(`view-${view}`).hidden = tab.dataset.view !== view;
     if (tab.dataset.view === 'history') refreshHistory();
+    if (tab.dataset.view === 'rewards') refreshRewards(); // in rewards.js
     if (tab.dataset.view === 'manage') refreshManage();
   });
 }

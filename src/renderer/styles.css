@@ -153,3 +153,20 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .timer-actions .btn { min-width: 96px; }
 #timer-running.paused .clock { color: var(--muted); }
 #timer-running.paused .bar-fill { background: var(--muted); }
+
+/* Rewards */
+.rewards-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+.balance-card { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.balance-card p { margin: 0; }
+.balance { display: flex; align-items: baseline; gap: 8px; }
+#reward-balance { font-size: 48px; font-weight: 300; font-variant-numeric: tabular-nums; color: var(--accent); line-height: 1.1; }
+.balance-unit { color: var(--muted); }
+.reward-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.reward-row .reward-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reward-price { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.reward-row .reward-name-edit { flex: 1; width: auto; }
+.price-input { width: 84px; flex: none !important; }
+.reward-add { margin-top: 14px; }
+.redemption-list { list-style: none; padding: 0; margin: 0; max-height: 360px; overflow-y: auto; }
+.redemption-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.redemption-list li .reward-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

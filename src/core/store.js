@@ -1,5 +1,6 @@
 const { DatabaseSync } = require('node:sqlite');
 const { dayKey } = require('./dates');
+const { migrateRewards, rewardsStore } = require('./rewards');
 
 // node:sqlite returns null-prototype rows; callers get plain objects.
 const plain = (rows) => rows.map((r) => ({ ...r }));
@@ -53,6 +54,7 @@ function migrate(db) {
       UPDATE tasks SET position = id;
     `);
   }
+  migrateRewards(db);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -87,6 +89,8 @@ function createStore(dbPath) {
   }
 
   return {
+    ...rewardsStore(db),
+
     addCategory(name) {
       return getOrCreate('categories', '1 = 1', [], name, (clean) =>
         db.prepare('INSERT INTO categories (name, position) VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM categories))').run(clean),

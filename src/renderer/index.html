@@ -13,6 +13,7 @@
       <nav class="tabs">
         <button class="tab active" data-view="today">今天</button>
         <button class="tab" data-view="history">歷史</button>
+        <button class="tab" data-view="rewards">獎勵</button>
         <button class="tab" data-view="manage">管理</button>
       </nav>
     </header>
@@ -82,6 +83,37 @@
         </div>
       </section>
 
+      <section id="view-rewards" class="view" hidden>
+        <div class="rewards-grid">
+          <div class="card wide balance-card">
+            <div>
+              <div class="muted small">可用餘額</div>
+              <div class="balance"><span id="reward-balance">0</span><span class="balance-unit">個單位</span></div>
+            </div>
+            <p class="muted small" id="reward-balance-detail"></p>
+          </div>
+
+          <div class="card">
+            <div class="day-head">
+              <h2>獎勵</h2>
+              <button class="btn small ghost" id="rewards-edit-btn">編輯</button>
+            </div>
+            <div id="reward-list"></div>
+            <form id="reward-add-form" class="inline-form reward-add" hidden>
+              <input id="reward-name-input" class="text-input" type="text" placeholder="獎勵，例如：看一部電影" maxlength="40" autocomplete="off" />
+              <input id="reward-price-input" class="text-input price-input" type="number" min="1" step="1" placeholder="單位" />
+              <button class="btn small" type="submit">新增</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>兌換記錄</h2>
+            <ul id="redemption-list" class="redemption-list"></ul>
+            <p id="redemptions-empty" class="muted small">還沒有兌換過。</p>
+          </div>
+        </div>
+      </section>
+
       <section id="view-manage" class="view" hidden>
         <div class="card">
           <h2>類與任務</h2>
@@ -96,5 +128,6 @@
     </main>
 
     <script src="app.js"></script>
+    <script src="rewards.js"></script>
   </body>
 </html>

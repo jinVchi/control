@@ -23,6 +23,14 @@ contextBridge.exposeInMainWorld('api', {
   today: call('days:today'),
   listDays: call('days:list'),
   getDay: call('days:get'),
+  listRewards: call('rewards:list'),
+  addReward: call('rewards:add'), // { name, price }  price = units
+  updateReward: call('rewards:update'), // (id, { name, price })
+  deleteReward: call('rewards:delete'),
+  redeemReward: call('rewards:redeem'), // spends balance; completed units stay in the history
+  getBalance: call('rewards:balance'), // { earned, spent, balance }
+  listRedemptions: call('redemptions:list'), // newest first
+  undoRedemption: call('redemptions:undo'), // gives the units back
   onTick: (cb) => ipcRenderer.on('timer:tick', (_e, state) => cb(state)),
   onUnitCompleted: (cb) => ipcRenderer.on('unit:completed', (_e, info) => cb(info)),
   onDayChanged: (cb) => ipcRenderer.on('day:changed', (_e, day) => cb(day)),

@@ -108,6 +108,14 @@ function registerIpc() {
   ipcMain.handle('days:today', () => today());
   ipcMain.handle('days:list', () => store.listDays());
   ipcMain.handle('days:get', (_e, date) => store.getDay(date));
+  ipcMain.handle('rewards:list', () => store.listRewards());
+  ipcMain.handle('rewards:add', (_e, reward) => store.addReward(reward));
+  ipcMain.handle('rewards:update', (_e, id, reward) => store.updateReward(id, reward));
+  ipcMain.handle('rewards:delete', (_e, id) => store.deleteReward(id));
+  ipcMain.handle('rewards:redeem', (_e, id) => store.redeemReward(id, new Date(clock.now())));
+  ipcMain.handle('rewards:balance', () => store.getBalance());
+  ipcMain.handle('redemptions:list', () => store.listRedemptions());
+  ipcMain.handle('redemptions:undo', (_e, id) => store.undoRedemption(id));
 }
 
 function createWindow() {
