@@ -51,7 +51,7 @@ npm run e2e   # 端到端測試：真正啟動 App 跑完整流程
 
 ## 結構
 
-- `src/core/` — 純邏輯：`store.js`（SQLite）、`rewards.js`（獎勵與餘額）、`precepts.js`（戒律）、`timer.js`（計時）、`dates.js`
+- `src/core/` — 純邏輯：`store.js`（SQLite）、`rewards.js`（獎勵與餘額）、`precepts.js`（戒律）、`timer.js`（計時）、`dates.js`、`iconStroke.js`（圖示筆畫）、`trayAnimation.js`（系統匣動畫節奏）
 - `src/main/` — Electron 主進程：視窗、IPC、到點彈窗（`notify.js`）
 - `src/renderer/` — 介面
 - `tests/` — `node:test` 測試
@@ -63,7 +63,7 @@ Windows 的通知和工作列圖示都是從開始功能表捷徑（`%APPDATA%\M
 
 ## 圖標
 
-來源是 `assets/icon.svg`。改完後執行 `npm run icon` 重新產生 `icon.png` / `icon.ico`。
+圖示的形狀和顏色定義在 `src/core/iconStroke.js`。改完後執行 `npm run icon`，會重新產生 `icon.svg`、`icon.png`、`icon.ico`，以及 `assets/tray/` 裡的系統匣圖片：計時時一筆畫出的動畫幀，和暫停時的圖示。
 
 ## 背景執行（系統匣）
 

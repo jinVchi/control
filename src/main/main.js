@@ -15,6 +15,7 @@ const clock = require('./clock');
 const UNIT_MINUTES = Number(process.env.FOCUS_UNIT_MINUTES) || 30;
 
 const ICON_ICO = path.join(__dirname, '..', '..', 'assets', 'icon.ico');
+const TRAY_DIR = path.join(__dirname, '..', '..', 'assets', 'tray');
 
 let win;
 let store;
@@ -179,6 +180,7 @@ app.whenReady().then(() => {
   if (!HEADLESS) {
     tray = createTray({
       iconPath: ICON_ICO,
+      frameDir: TRAY_DIR,
       onShow: showWindow,
       onTogglePause: togglePause,
       onCancel: () => timer.cancel(),
