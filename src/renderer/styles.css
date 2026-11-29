@@ -6,10 +6,10 @@
   --line: #e4e2db;
   --accent: #0d9488;
   --accent-soft: #ccfbf1;
-  /* Bright teal buttons are too light for white text, so labels on them are a deep teal. */
-  --btn: #2dd4bf;
-  --btn-hover: #14b8a6;
-  --btn-text: #053a34;
+  /* Buttons and active chips look like the active tab: a soft teal fill with accent text. */
+  --btn: var(--accent-soft);
+  --btn-hover: #99f6e4;
+  --btn-text: var(--accent);
   /* Content stops growing past this width; wider windows get even margins on both sides. */
   --content-max: 960px;
   color-scheme: light;
@@ -23,9 +23,7 @@
     --line: #36352f;
     --accent: #5eead4;
     --accent-soft: #113f3a;
-    --btn: #2dd4bf;
-    --btn-hover: #5eead4;
-    --btn-text: #042f2a;
+    --btn-hover: #17544d;
     color-scheme: dark;
   }
 }
