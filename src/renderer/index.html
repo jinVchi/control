@@ -13,6 +13,7 @@
       <nav class="tabs">
         <button class="tab active" data-view="today">今天</button>
         <button class="tab" data-view="history">歷史</button>
+        <button class="tab" data-view="precepts">戒律</button>
         <button class="tab" data-view="rewards">獎勵</button>
         <button class="tab" data-view="manage">管理</button>
       </nav>
@@ -83,6 +84,21 @@
         </div>
       </section>
 
+      <section id="view-precepts" class="view" hidden>
+        <div class="card precepts-card">
+          <div class="day-head">
+            <h2>戒律</h2>
+            <button class="btn small ghost" id="precepts-edit-btn">編輯</button>
+          </div>
+          <ol id="precept-list" class="precept-list"></ol>
+          <p id="precepts-empty" class="muted small"></p>
+          <form id="precept-add-form" class="inline-form precept-add" hidden>
+            <input id="precept-input" class="text-input" type="text" placeholder="新戒律，例如：十二點前睡覺" maxlength="200" autocomplete="off" />
+            <button class="btn small" type="submit">新增</button>
+          </form>
+        </div>
+      </section>
+
       <section id="view-rewards" class="view" hidden>
         <div class="rewards-grid">
           <div class="card wide balance-card">
@@ -129,5 +145,6 @@
 
     <script src="app.js"></script>
     <script src="rewards.js"></script>
+    <script src="precepts.js"></script>
   </body>
 </html>

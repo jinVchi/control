@@ -31,6 +31,10 @@ contextBridge.exposeInMainWorld('api', {
   getBalance: call('rewards:balance'), // { earned, spent, balance }
   listRedemptions: call('redemptions:list'), // newest first
   undoRedemption: call('redemptions:undo'), // gives the units back
+  listPrecepts: call('precepts:list'), // [{ id, text }] in the order added
+  addPrecept: call('precepts:add'), // (text)
+  updatePrecept: call('precepts:update'), // (id, text)
+  deletePrecept: call('precepts:delete'),
   onTick: (cb) => ipcRenderer.on('timer:tick', (_e, state) => cb(state)),
   onUnitCompleted: (cb) => ipcRenderer.on('unit:completed', (_e, info) => cb(info)),
   onDayChanged: (cb) => ipcRenderer.on('day:changed', (_e, day) => cb(day)),

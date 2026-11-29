@@ -116,6 +116,10 @@ function registerIpc() {
   ipcMain.handle('rewards:balance', () => store.getBalance());
   ipcMain.handle('redemptions:list', () => store.listRedemptions());
   ipcMain.handle('redemptions:undo', (_e, id) => store.undoRedemption(id));
+  ipcMain.handle('precepts:list', () => store.listPrecepts());
+  ipcMain.handle('precepts:add', (_e, text) => store.addPrecept(text));
+  ipcMain.handle('precepts:update', (_e, id, text) => store.updatePrecept(id, text));
+  ipcMain.handle('precepts:delete', (_e, id) => store.deletePrecept(id));
 }
 
 function createWindow() {

@@ -426,7 +426,8 @@ async function refreshEverything() {
 for (const tab of document.querySelectorAll('.tab')) {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
-    for (const view of ['today', 'history', 'rewards', 'manage']) $(`view-${view}`).hidden = tab.dataset.view !== view;
+    for (const view of ['today', 'history', 'precepts', 'rewards', 'manage']) $(`view-${view}`).hidden = tab.dataset.view !== view;
+    if (tab.dataset.view === 'precepts') refreshPrecepts(); // in precepts.js
     if (tab.dataset.view === 'history') refreshHistory();
     if (tab.dataset.view === 'rewards') refreshRewards(); // in rewards.js
     if (tab.dataset.view === 'manage') refreshManage();

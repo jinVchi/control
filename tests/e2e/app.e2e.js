@@ -297,3 +297,32 @@ test('rewards: set them up in edit mode, redeem one with the balance, and the un
   await app.click('#redemption-list [data-action=undo]');
   await app.waitFor(async () => (await app.text('#reward-balance')) === '5', { what: 'balance after undo' });
 });
+
+test('precepts: the 戒律 tab sits right of 歷史; add, edit and delete them in edit mode', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  const tabs = await app.evaluate(`[...document.querySelectorAll('.tab')].map((b) => b.textContent)`);
+  assert.equal(tabs[tabs.indexOf('歷史') + 1], '戒律');
+
+  await openTab(app, 'precepts');
+  const texts = () => app.evaluate(`[...document.querySelectorAll('#precept-list .precept-text')].map((e) => e.textContent)`);
+  assert.deepEqual(await texts(), []);
+
+  await app.click('#precepts-edit-btn');
+  for (const text of ['不熬夜', '不滑手機']) {
+    await fill(app, '#precept-input', text);
+    await submit(app, '#precept-add-form');
+    await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(`.precept-row[data-text=${q(text)}]`)})`), { what: `precept ${text}` });
+  }
+
+  await fill(app, '.precept-row[data-text="不熬夜"] .precept-edit', '十二點前睡覺');
+  await app.evaluate(`window.confirm = () => true`);
+  await app.click('.precept-row[data-text="不滑手機"] [data-action=delete]');
+  await app.waitFor(() => app.evaluate(`!document.querySelector('.precept-row[data-text="不滑手機"]')`), { what: 'deleted precept gone' });
+
+  await app.click('#precepts-edit-btn');
+  await app.waitFor(() => app.evaluate(`document.getElementById('precept-add-form').hidden`), { what: 'edit mode off' });
+  assert.deepEqual(await texts(), ['十二點前睡覺']);
+  t.diagnostic(`screenshot: ${await app.screenshot('precepts')}`);
+});

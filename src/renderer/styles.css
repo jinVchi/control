@@ -172,3 +172,13 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .redemption-list { list-style: none; padding: 0; margin: 0; max-height: 360px; overflow-y: auto; }
 .redemption-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .redemption-list li .reward-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Precepts */
+.precepts-card { max-width: 720px; margin: 0 auto; }
+.precept-list { margin: 0; padding-left: 28px; }
+.precept-row { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.5; }
+.precept-row::marker { color: var(--accent); font-weight: 600; }
+.precept-text { white-space: pre-wrap; word-break: break-word; }
+.precept-row.editing { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.precept-row .precept-edit { flex: 1; width: auto; }
+.precept-add { margin-top: 14px; }
