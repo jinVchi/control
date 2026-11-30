@@ -141,7 +141,7 @@ function createWindow() {
       offscreen: HEADLESS, // render without a window on screen
     },
   });
-  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  win.loadFile(path.join(__dirname, '..', '..', 'build', 'renderer', 'index.html')); // built by `npm run build` (Vite)
   // Closing the window keeps Control running in the tray (silently) so the timer continues.
   win.on('close', (e) => {
     if (quitting) return;

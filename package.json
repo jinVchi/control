@@ -4,15 +4,24 @@
   "description": "30-minute focus units tracker",
   "main": "src/main/main.js",
   "scripts": {
+    "build": "vite build",
+    "prestart": "npm run build",
     "start": "electron .",
     "icon": "electron scripts/build-icon.js",
     "test": "node --test --no-warnings \"tests/**/*.test.js\"",
-    "package": "electron-packager . Control --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --asar --ignore=\"^/(tests|scripts|dist)($|/)\" --win32metadata.ProductName=Control --win32metadata.FileDescription=Control",
+    "prepackage": "npm run build",
+    "package": "electron-packager . Control --platform=win32 --arch=x64 --icon=assets/icon.ico --out=dist --overwrite --asar --ignore=\"^/(tests|scripts|dist|src/renderer|vite.config.mjs)($|/)\" --win32metadata.ProductName=Control --win32metadata.FileDescription=Control",
+    "pree2e": "npm run build",
     "e2e": "node --test --test-concurrency=1 \"tests/e2e/**/*.e2e.js\""
   },
   "license": "MIT",
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "electron": "^45.4.1"
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.0",
+    "zustand": "^5.1.0"
   }
 }

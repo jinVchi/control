@@ -25,7 +25,7 @@ npm run package
 
 再雙擊 Control。
 
-**`npm start` 只用來開發。** 開發版的通知會顯示 Electron 的名稱和圖示（Electron 自己會建一個 `Electron.lnk`），這是正常的。
+**`npm start` 只用來開發**（會先 `npm run build` 打包介面）。 開發版的通知會顯示 Electron 的名稱和圖示（Electron 自己會建一個 `Electron.lnk`），這是正常的。
 
 兩個版本用同一份資料（`%APPDATA%\focus-units\focus-units.db`），而且同時只能開一個：開發版還開著時雙擊 Control，只會叫出開發版的視窗。要用打包版，先把開發版「退出」。
 
@@ -33,7 +33,7 @@ npm run package
 
 ```powershell
 npm test      # 單元測試：存儲、計時
-npm run e2e   # 端到端測試：真正啟動 App 跑完整流程
+npm run e2e   # 端到端測試：先打包介面，再真正啟動 App 跑完整流程
 ```
 
 `npm run e2e` 以無頭模式（`CONTROL_HEADLESS=1`）啟動 App：不顯示視窗（畫面在記憶體裡渲染）、不跳通知、沒有系統匣圖示、不動開始功能表，資料放在臨時資料夾、測完刪掉。所以可以一邊跑一邊做別的事。
@@ -53,7 +53,10 @@ npm run e2e   # 端到端測試：真正啟動 App 跑完整流程
 
 - `src/core/` — 純邏輯：`store.js`（SQLite）、`rewards.js`（獎勵與餘額）、`precepts.js`（戒律）、`timer.js`（計時）、`dates.js`、`iconStroke.js`（圖示筆畫）、`trayAnimation.js`（系統匣動畫節奏）
 - `src/main/` — Electron 主進程：視窗、IPC、到點彈窗（`notify.js`）
-- `src/renderer/` — 介面
+- `src/renderer/` — 介面（React + Zustand，用 Vite 打包到 `build/renderer/`，主進程載入的是打包結果）
+  - `main.jsx`、`App.jsx` — 入口、分頁
+  - `features/<功能>/` — 每個功能的元件和它的 Zustand store（`timer`、`catalog` 類與任務、`today`、`days` 每日記錄與歷史、`manage`、`precepts`、`rewards`）
+  - `shared/` — `api.js`（呼叫主進程、錯誤提示）、`refresh.js`（改動後重新載入）、`sortable.js`（拖動排序）等
 - `tests/` — `node:test` 測試
 
 ## 關於右下角通知與圖示

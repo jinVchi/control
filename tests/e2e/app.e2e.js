@@ -7,8 +7,15 @@ const UNIT_SECONDS = 3;
 const q = JSON.stringify;
 
 // --- page helpers ---
+// Types into an input (or picks a select option) like a user: React only notices a value set
+// through the element's own setter followed by an `input` event; `change` marks the edit finished.
 const fill = (app, selector, value) =>
-  app.evaluate(`(() => { const i = document.querySelector(${q(selector)}); i.value = ${q(value)}; i.dispatchEvent(new Event('change')); })()`);
+  app.evaluate(`(() => {
+    const i = document.querySelector(${q(selector)});
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set.call(i, ${q(value)});
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    i.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
 const submit = (app, selector) => app.evaluate(`document.querySelector(${q(selector)}).requestSubmit()`);
 // The manage list is the last thing redrawn after an edit, so waiting on it means the whole page is up to date.
 const manageHas = (app, name) => app.evaluate(`!!document.querySelector(${q(`.manage-block[data-category=${q(name)}]`)})`);

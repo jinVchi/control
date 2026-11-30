@@ -81,7 +81,8 @@ async function launchApp({ unitMinutes = 0.05, env = {} } = {}) {
     return res.result?.result?.value;
   }
 
-  await waitFor(() => evaluate(`document.readyState === 'complete' && typeof window.api === 'object'`), { what: 'page ready' });
+  // The page sets data-ready once React has drawn it and the first data has loaded.
+  await waitFor(() => evaluate(`document.documentElement?.dataset.ready === '1'`), { what: 'page ready' });
 
   return {
     notifications,
