@@ -266,7 +266,7 @@ async function refreshDays() {
 
 // ---------- Manage ----------
 // Drag to reorder: the dragged item moves live among its siblings; on release the new order is saved.
-let dragging = null; // { kind: 'category' | 'task', node, save }
+let dragging = null; // { kind: 'category' | 'task' | 'precept', node, save }
 function sortable(node, { handle = node, kind, save }) {
   handle.addEventListener('dragstart', (e) => {
     if (!handle.draggable) return;

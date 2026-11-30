@@ -326,3 +326,25 @@ test('precepts: the 戒律 tab sits right of 歷史; add, edit and delete them i
   assert.deepEqual(await texts(), ['十二點前睡覺']);
   t.diagnostic(`screenshot: ${await app.screenshot('precepts')}`);
 });
+
+test('precepts: dragging one by its grip reorders the list, in view and edit mode, and the order is saved', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await app.evaluate(`(async () => { for (const p of ['不熬夜', '不滑手機', '先做最難的事']) await api.addPrecept(p); })()`);
+  await openTab(app, 'precepts');
+  const row = (text) => `.precept-row[data-text=${q(text)}]`;
+  await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(row('先做最難的事'))})`), { what: 'precepts listed' });
+  const saved = () => app.evaluate(`api.listPrecepts().then((ps) => ps.map((p) => p.text))`);
+
+  await drag(app, `${row('先做最難的事')} .grip`, row('不熬夜'), 'before');
+  await app.waitFor(async () => (await saved())[0] === '先做最難的事', { what: 'order saved' });
+  assert.deepEqual(await saved(), ['先做最難的事', '不熬夜', '不滑手機']);
+
+  await app.click('#precepts-edit-btn');
+  await app.waitFor(() => app.evaluate(`!document.getElementById('precept-add-form').hidden`), { what: 'edit mode on' });
+  await drag(app, `${row('不熬夜')} .grip`, row('不滑手機'), 'after');
+  await app.waitFor(async () => (await saved())[2] === '不熬夜', { what: 'order saved in edit mode' });
+  assert.deepEqual(await saved(), ['先做最難的事', '不滑手機', '不熬夜']);
+  t.diagnostic(`screenshot: ${await app.screenshot('precepts-drag')}`);
+});

@@ -177,6 +177,8 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .precept-row { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.5; }
 .precept-row::marker { color: var(--accent); font-weight: 600; }
 .precept-text { white-space: pre-wrap; word-break: break-word; }
+.precept-row .grip { margin-right: 8px; opacity: 0.5; }
+.precept-row:hover .grip { opacity: 1; color: var(--accent); }
 .precept-row.editing { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .precept-row .precept-edit { flex: 1; width: auto; }
 .precept-add { margin-top: 14px; }

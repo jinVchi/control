@@ -121,6 +121,7 @@ function registerIpc() {
   ipcMain.handle('precepts:add', (_e, text) => store.addPrecept(text));
   ipcMain.handle('precepts:update', (_e, id, text) => store.updatePrecept(id, text));
   ipcMain.handle('precepts:delete', (_e, id) => store.deletePrecept(id));
+  ipcMain.handle('precepts:reorder', (_e, ids) => store.reorderPrecepts(ids));
 }
 
 function createWindow() {

@@ -1,6 +1,7 @@
 // 戒律 page: a numbered list of rules the user writes for themself, opened to reread.
 // "編輯" switches to inputs (saved on change), delete buttons and an add form.
-// Loaded after app.js and uses its helpers ($, el, attempt).
+// Drag a precept by its ⠿ grip to reorder (in both modes).
+// Loaded after app.js and uses its helpers ($, el, attempt, sortable, idsIn).
 
 const preceptsState = { editing: false };
 
@@ -13,28 +14,35 @@ function preceptEditRow(precept) {
     });
     if (!ok) await refreshPrecepts(); // put the stored text back
   });
-  return el(
-    'li',
-    { class: 'precept-row editing', 'data-text': precept.text },
-    input,
-    el(
-      'button',
-      {
-        class: 'link-btn danger',
-        'data-action': 'delete',
-        onclick: async () => {
-          if (!confirm(`刪除戒律「${precept.text}」？`)) return;
-          await attempt(() => api.deletePrecept(precept.id));
-          await refreshPrecepts();
-        },
+  const remove = el(
+    'button',
+    {
+      class: 'link-btn danger',
+      'data-action': 'delete',
+      onclick: async () => {
+        if (!confirm(`刪除戒律「${precept.text}」？`)) return;
+        await attempt(() => api.deletePrecept(precept.id));
+        await refreshPrecepts();
       },
-      '刪除',
-    ),
+    },
+    '刪除',
+  );
+  return sortablePrecept(
+    el('li', { class: 'precept-row editing', 'data-id': String(precept.id), 'data-text': precept.text }, grip(), input, remove),
   );
 }
 
 const preceptViewRow = (precept) =>
-  el('li', { class: 'precept-row', 'data-text': precept.text }, el('span', { class: 'precept-text' }, precept.text));
+  sortablePrecept(
+    el('li', { class: 'precept-row', 'data-id': String(precept.id), 'data-text': precept.text }, grip(), el('span', { class: 'precept-text' }, precept.text)),
+  );
+
+// Only the grip starts a drag, so text in the edit inputs stays selectable. Uses sortable/idsIn from app.js.
+const grip = () => el('span', { class: 'grip', title: '拖動調整順序', draggable: 'true' }, '⠿');
+function sortablePrecept(row) {
+  sortable(row, { handle: row.querySelector('.grip'), kind: 'precept', save: () => api.reorderPrecepts(idsIn($('precept-list'), '.precept-row')) });
+  return row;
+}
 
 async function refreshPrecepts() {
   const precepts = await api.listPrecepts();

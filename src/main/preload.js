@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('api', {
   addPrecept: call('precepts:add'), // (text)
   updatePrecept: call('precepts:update'), // (id, text)
   deletePrecept: call('precepts:delete'),
+  reorderPrecepts: call('precepts:reorder'), // [id, ...] in the wanted order
   onTick: (cb) => ipcRenderer.on('timer:tick', (_e, state) => cb(state)),
   onUnitCompleted: (cb) => ipcRenderer.on('unit:completed', (_e, info) => cb(info)),
   onDayChanged: (cb) => ipcRenderer.on('day:changed', (_e, day) => cb(day)),
