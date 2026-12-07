@@ -364,7 +364,7 @@ const plansView = (app, container = '#view-plans') =>
   ])`);
 const planRow = (category, text) => `#view-plans .plan-group[data-category=${q(category)}] .plan-row[data-text=${q(text)}]`;
 
-test('plans: the 計劃 tab sits right of 今天; create a category there and edit today\'s plans under it', async (t) => {
+test('plans: the 計劃 tab sits right of 今天; pick (or create) a category, type the plan, edit and delete', async (t) => {
   const app = await launchApp();
   t.after(() => app.close());
 
@@ -377,19 +377,29 @@ test('plans: the 計劃 tab sits right of 今天; create a category there and ed
   assert.deepEqual(await plansView(app), []);
 
   await app.click('#plans-edit-btn');
-  await fill(app, '#plan-category-input', '日語');
-  await submit(app, '#plan-category-form');
-  await app.waitFor(() => app.evaluate(`!!document.querySelector('#view-plans .plan-group[data-category="日語"]')`), { what: 'category 日語' });
+  assert.equal(await app.evaluate(`document.getElementById('plan-input').disabled`), true, 'no category picked yet');
+  assert.equal(await app.evaluate(`document.querySelectorAll('#view-plans .plan-group').length`), 0, 'empty categories are not listed');
 
-  const addPlan = async (category, text) => {
-    const group = `#view-plans .plan-group[data-category=${q(category)}]`;
-    await fill(app, `${group} .plan-input`, text);
-    await submit(app, `${group} .plan-add-form`);
-    await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow(category, text))})`), { what: `plan ${text}` });
+  const addPlan = async (text) => {
+    await fill(app, '#plan-input', text);
+    await submit(app, '#plan-add-form');
+    await app.waitFor(() => app.evaluate(`!!document.querySelector('#view-plans .plan-row[data-text=${q(text)}]')`), { what: `plan ${text}` });
   };
-  await addPlan('日語', '五十音');
-  await addPlan('日語', '聽力');
-  await addPlan('英語', '背單字');
+  // a new category from the picker, then two plans under it (the pick is kept)
+  await fill(app, '#plan-category', 'new');
+  await app.waitFor(() => app.evaluate(`!!document.getElementById('plan-category-name')`), { what: 'new category field' });
+  await fill(app, '#plan-category-name', '日語');
+  await addPlan('五十音');
+  await addPlan('聽力');
+  // an existing category
+  const en = await app.evaluate(`[...document.querySelectorAll('#plan-category option')].find((o) => o.textContent === '英語').value`);
+  await fill(app, '#plan-category', en);
+  await addPlan('背單字');
+  assert.deepEqual(await plansView(app), [
+    ['英語', ['背單字']],
+    ['日語', ['五十音', '聽力']],
+  ]);
+  t.diagnostic(`screenshot: ${await app.screenshot('plans-editing')}`);
 
   await fill(app, `${planRow('日語', '五十音')} .plan-edit`, '片假名');
   await app.evaluate(`window.confirm = () => true`);
@@ -397,7 +407,7 @@ test('plans: the 計劃 tab sits right of 今天; create a category there and ed
   await app.waitFor(() => app.evaluate(`!document.querySelector(${q(planRow('日語', '聽力'))})`), { what: 'deleted plan gone' });
 
   await app.click('#plans-edit-btn');
-  await app.waitFor(() => app.evaluate(`!document.getElementById('plan-category-form')`), { what: 'edit mode off' });
+  await app.waitFor(() => app.evaluate(`!document.getElementById('plan-add-form')`), { what: 'edit mode off' });
   assert.deepEqual(await plansView(app), [
     ['英語', ['背單字']],
     ['日語', ['片假名']],

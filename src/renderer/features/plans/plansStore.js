@@ -7,9 +7,11 @@ import { moveItem } from '../../shared/sortable';
 export const usePlans = create((set, get) => ({
   groups: [], // [{ categoryId, name, plans: [{ id, text, done }] }]: the categories with plans today, in the user's order
   editing: false,
+  pickedCategoryId: null, // the add form's category: an id, 'new' (create one), or null (none yet)
 
   refresh: async () => set({ groups: await api.listPlans() }),
   toggleEditing: () => set({ editing: !get().editing }),
+  pick: (pickedCategoryId) => set({ pickedCategoryId }),
 
   async add(categoryId, text) {
     const added = await attempt(() => api.addPlan(categoryId, text));

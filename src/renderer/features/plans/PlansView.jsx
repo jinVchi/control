@@ -1,10 +1,10 @@
 // The 計劃 page. For now it holds 今日計劃: today's plans, one numbered list per category (類).
 // A plan is checked off with the box in front of it, which strikes it through.
-// It works like 戒律: "編輯" switches the lists to inputs (saved when an edit is finished), delete
-// buttons and add forms, and a plan is dragged by its ⠿ grip within its category in both modes.
-// Outside edit mode only categories with plans today are shown; in edit mode every category is,
-// and a new category can be created there.
-import { useEffect, useState } from 'react';
+// It works like 戒律: "編輯" switches the lists to inputs (saved when an edit is finished) and delete
+// buttons, and a plan is dragged by its ⠿ grip within its category in both modes. Only categories
+// with plans today are listed; in edit mode one form below picks a category (or creates one) and adds a plan to it.
+import { useEffect, useRef, useState } from 'react';
+import { flash } from '../../shared/flashStore';
 import { dragHandle, dropTarget, useIsDragging } from '../../shared/sortable';
 import { useCommit } from '../../shared/useCommit';
 import { useCatalog } from '../catalog/catalogStore';
@@ -14,21 +14,9 @@ export function PlansView() {
   return <TodayPlans />;
 }
 
-// In edit mode: every category in the user's order with its plans, then any deleted category that still has plans today.
-function useSections(editing) {
-  const groups = usePlans((s) => s.groups);
-  const categories = useCatalog((s) => s.categories);
-  if (!editing) return groups;
-  const byId = new Map(groups.map((g) => [g.categoryId, g]));
-  const active = categories.map((c) => ({ categoryId: c.id, name: c.name, plans: byId.get(c.id)?.plans ?? [] }));
-  const kept = groups.filter((g) => !categories.some((c) => c.id === g.categoryId));
-  return [...active, ...kept];
-}
-
 function TodayPlans() {
-  const editing = usePlans((s) => s.editing);
-  const sections = useSections(editing);
-  const empty = editing ? '先在下面新增一個類，例如「日語」。' : '今天還沒有計劃，點「編輯」新增。';
+  const { groups, editing } = usePlans();
+  const empty = editing ? '在下面選一個類，再輸入今天要做的事。' : '今天還沒有計劃，點「編輯」新增。';
 
   return (
     <div className="card list-card">
@@ -39,14 +27,14 @@ function TodayPlans() {
         </button>
       </div>
       <div id="plan-groups">
-        {sections.map((g) => (
+        {groups.map((g) => (
           <PlanGroup key={g.categoryId} group={g} editing={editing} />
         ))}
       </div>
-      <p id="plans-empty" className="muted small" hidden={sections.length > 0}>
+      <p id="plans-empty" className="muted small" hidden={groups.length > 0}>
         {empty}
       </p>
-      {editing && <NewCategoryForm />}
+      {editing && <AddPlanForm />}
     </div>
   );
 }
@@ -60,7 +48,6 @@ function PlanGroup({ group, editing }) {
           <PlanRow key={p.id} plan={p} categoryId={group.categoryId} editing={editing} />
         ))}
       </ol>
-      {editing && <AddPlanForm categoryId={group.categoryId} name={group.name} />}
     </section>
   );
 }
@@ -108,51 +95,78 @@ function PlanEditor({ plan }) {
   );
 }
 
-function AddPlanForm({ categoryId, name }) {
+const NEW = 'new'; // the picker's "＋ 新類…" option
+
+// Pick a category, then type the plan. "＋ 新類…" shows a name field instead; the category is
+// created (the same 類 used on the 今天 page) when the plan is added. The pick is kept for the next plan.
+function AddPlanForm() {
+  const categories = useCatalog((s) => s.categories);
+  const picked = usePlans((s) => s.pickedCategoryId);
+  const [newName, setNewName] = useState('');
   const [text, setText] = useState('');
+  const textInput = useRef(null);
+  const nameInput = useRef(null);
+  const choice = picked === NEW || categories.some((c) => c.id === picked) ? picked : '';
+
+  const pick = (value) => {
+    const next = value === NEW ? NEW : Number(value) || null;
+    usePlans.getState().pick(next);
+    setTimeout(() => (next === NEW ? nameInput : textInput).current?.focus()); // once the field is shown
+  };
+
   const submit = async (e) => {
     e.preventDefault();
+    if (!choice) return flash('請先選擇一個類');
+    let categoryId = choice;
+    if (choice === NEW) {
+      const created = await useCatalog.getState().addCategory(newName);
+      if (!created) return;
+      categoryId = created.id;
+      usePlans.getState().pick(categoryId);
+      setNewName('');
+    }
     if (await usePlans.getState().add(categoryId, text)) setText('');
+    textInput.current?.focus();
   };
+
   return (
-    <form className="inline-form list-add plan-add-form" onSubmit={submit}>
+    <form id="plan-add-form" className="inline-form list-add" onSubmit={submit}>
+      <select id="plan-category" value={choice === '' ? '' : String(choice)} onChange={(e) => pick(e.target.value)}>
+        <option value="">選擇類…</option>
+        {categories.map((c) => (
+          <option key={c.id} value={String(c.id)}>
+            {c.name}
+          </option>
+        ))}
+        <option value={NEW}>＋ 新類…</option>
+      </select>
+      {choice === NEW && (
+        <input
+          ref={nameInput}
+          id="plan-category-name"
+          className="text-input plan-category-name"
+          type="text"
+          placeholder="新類名稱，例如：日語"
+          maxLength={30}
+          autoComplete="off"
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+        />
+      )}
       <input
-        className="text-input plan-input"
+        ref={textInput}
+        id="plan-input"
+        className="text-input"
         type="text"
-        placeholder={`今天的${name}計劃`}
+        placeholder="今天要做的事"
         maxLength={200}
         autoComplete="off"
+        disabled={!choice}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button className="btn small" type="submit">
+      <button className="btn small" type="submit" disabled={!choice}>
         新增
-      </button>
-    </form>
-  );
-}
-
-// Creates a category (the same 類 used on the 今天 page); it shows up above with an empty list.
-function NewCategoryForm() {
-  const [name, setName] = useState('');
-  const submit = async (e) => {
-    e.preventDefault();
-    if (await useCatalog.getState().addCategory(name)) setName('');
-  };
-  return (
-    <form id="plan-category-form" className="inline-form list-add" onSubmit={submit}>
-      <input
-        id="plan-category-input"
-        className="text-input"
-        type="text"
-        placeholder="新類名稱，例如：日語"
-        maxLength={30}
-        autoComplete="off"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <button className="btn small ghost" type="submit">
-        ＋ 新類
       </button>
     </form>
   );

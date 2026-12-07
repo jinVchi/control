@@ -88,6 +88,8 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .wide-btn { width: 100%; margin-top: 16px; padding: 10px; font-size: 15px; }
 .inline-form { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
 .inline-form .text-input, .inline-form input { flex: 1; }
+.inline-form select { flex: none; width: auto; }
+.inline-form .plan-category-name { flex: 0 1 160px; }
 
 /* Category chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
