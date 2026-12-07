@@ -5,11 +5,12 @@ import { api } from './shared/api';
 import { refreshDays, refreshEverything } from './shared/refresh';
 import { useTimer } from './features/timer/timerStore';
 import { usePrecepts } from './features/precepts/preceptsStore';
+import { usePlans } from './features/plans/plansStore';
 
 // Pushed by the main process: the timer every second, a finished unit, and a new day at 2 AM.
 api.onTick((timer) => useTimer.getState().apply(timer));
 api.onUnitCompleted(() => refreshDays());
-api.onDayChanged(() => refreshDays());
+api.onDayChanged(() => Promise.all([refreshDays(), usePlans.getState().refresh()])); // today's plans start empty
 
 createRoot(document.getElementById('root')).render(<App />);
 

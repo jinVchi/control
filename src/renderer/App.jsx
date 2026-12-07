@@ -6,16 +6,19 @@ import { useCatalog } from './features/catalog/catalogStore';
 import { useDays } from './features/days/daysStore';
 import { HistoryView } from './features/days/HistoryView';
 import { ManageView } from './features/manage/ManageView';
+import { usePlans } from './features/plans/plansStore';
+import { PlansView } from './features/plans/PlansView';
 import { usePrecepts } from './features/precepts/preceptsStore';
 import { PreceptsView } from './features/precepts/PreceptsView';
 import { useRewards } from './features/rewards/rewardsStore';
 import { RewardsView } from './features/rewards/RewardsView';
 import { TodayView } from './features/today/TodayView';
 
-const PAGES = { today: TodayView, history: HistoryView, precepts: PreceptsView, rewards: RewardsView, manage: ManageView };
+const PAGES = { today: TodayView, plans: PlansView, history: HistoryView, precepts: PreceptsView, rewards: RewardsView, manage: ManageView };
 
 // Opening a tab reloads what it shows.
 const LOADERS = {
+  plans: () => usePlans.getState().refresh(),
   history: () => useDays.getState().refresh(),
   precepts: () => usePrecepts.getState().refresh(),
   rewards: () => useRewards.getState().refresh(),

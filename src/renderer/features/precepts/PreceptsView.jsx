@@ -14,14 +14,14 @@ export function PreceptsView() {
   }, [editing]);
 
   return (
-    <div className="card precepts-card">
+    <div className="card list-card">
       <div className="day-head">
         <h2>戒律</h2>
         <button className={`btn small${editing ? '' : ' ghost'}`} id="precepts-edit-btn" onClick={usePrecepts.getState().toggleEditing}>
           {editing ? '完成' : '編輯'}
         </button>
       </div>
-      <ol id="precept-list" className="precept-list">
+      <ol id="precept-list" className="text-list">
         {precepts.map((p) => (
           <PreceptRow key={p.id} precept={p} editing={editing} />
         ))}
@@ -40,7 +40,7 @@ function PreceptRow({ precept, editing }) {
   const sortable = { kind: 'precept', group: 'precepts', id: precept.id };
   return (
     <li
-      className={`precept-row${editing ? ' editing' : ''}${dragging ? ' dragging' : ''}`}
+      className={`text-row precept-row${editing ? ' editing' : ''}${dragging ? ' dragging' : ''}`}
       data-id={precept.id}
       data-text={precept.text}
       {...dropTarget({ ...sortable, onMove: store.move })}
@@ -48,7 +48,7 @@ function PreceptRow({ precept, editing }) {
       <span className="grip" title="拖動調整順序" {...dragHandle({ ...sortable, onEnd: store.saveOrder })}>
         ⠿
       </span>
-      {editing ? <PreceptEditor precept={precept} /> : <span className="precept-text">{precept.text}</span>}
+      {editing ? <PreceptEditor precept={precept} /> : <span className="row-text precept-text">{precept.text}</span>}
     </li>
   );
 }
@@ -61,7 +61,7 @@ function PreceptEditor({ precept }) {
   });
   return (
     <>
-      <input ref={input} className="text-input precept-edit" type="text" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
+      <input ref={input} className="text-input row-edit precept-edit" type="text" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
       <button className="link-btn danger" data-action="delete" onClick={() => usePrecepts.getState().remove(precept)}>
         刪除
       </button>
@@ -78,7 +78,7 @@ function AddPreceptForm({ inputRef, hidden }) {
     inputRef.current?.focus();
   };
   return (
-    <form id="precept-add-form" className="inline-form precept-add" hidden={hidden} onSubmit={submit}>
+    <form id="precept-add-form" className="inline-form list-add" hidden={hidden} onSubmit={submit}>
       <input
         ref={inputRef}
         id="precept-input"

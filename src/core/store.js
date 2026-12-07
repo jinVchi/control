@@ -2,6 +2,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { dayKey } = require('./dates');
 const { migrateRewards, rewardsStore } = require('./rewards');
 const { migratePrecepts, preceptsStore } = require('./precepts');
+const { migratePlans, plansStore } = require('./plans');
 
 // node:sqlite returns null-prototype rows; callers get plain objects.
 const plain = (rows) => rows.map((r) => ({ ...r }));
@@ -57,6 +58,7 @@ function migrate(db) {
   }
   migrateRewards(db);
   migratePrecepts(db);
+  migratePlans(db);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -93,6 +95,7 @@ function createStore(dbPath) {
   return {
     ...rewardsStore(db),
     ...preceptsStore(db),
+    ...plansStore(db),
 
     addCategory(name) {
       return getOrCreate('categories', '1 = 1', [], name, (clean) =>
@@ -197,8 +200,18 @@ function createStore(dbPath) {
       return { date, totalUnits: byCategory.reduce((n, c) => n + c.units, 0), byCategory };
     },
 
+    // Days with units or plans (計劃), newest first.
     listDays() {
-      return plain(db.prepare('SELECT day AS date, COUNT(*) AS units FROM units GROUP BY day ORDER BY day DESC').all());
+      return plain(
+        db
+          .prepare(
+            `SELECT day AS date, SUM(counted) AS units FROM (
+               SELECT day, 1 AS counted FROM units
+               UNION ALL SELECT DISTINCT day, 0 FROM plans
+             ) GROUP BY day ORDER BY day DESC`,
+          )
+          .all(),
+      );
     },
 
     close() {

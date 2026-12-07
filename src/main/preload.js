@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld('api', {
   updatePrecept: call('precepts:update'), // (id, text)
   deletePrecept: call('precepts:delete'),
   reorderPrecepts: call('precepts:reorder'), // [id, ...] in the wanted order
+  listPlans: call('plans:list'), // (date?) that day's (default today) [{ categoryId, name, plans: [{ id, text, done }] }]
+  addPlan: call('plans:add'), // (categoryId, text) added to today's list of that category
+  updatePlan: call('plans:update'), // (id, text)
+  setPlanDone: call('plans:done'), // (id, done) checked off or not
+  deletePlan: call('plans:delete'),
+  reorderPlans: call('plans:reorder'), // [id, ...] of one category's plans today, in the wanted order
   onTick: (cb) => ipcRenderer.on('timer:tick', (_e, state) => cb(state)),
   onUnitCompleted: (cb) => ipcRenderer.on('unit:completed', (_e, info) => cb(info)),
   onDayChanged: (cb) => ipcRenderer.on('day:changed', (_e, day) => cb(day)),

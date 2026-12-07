@@ -122,6 +122,12 @@ function registerIpc() {
   ipcMain.handle('precepts:update', (_e, id, text) => store.updatePrecept(id, text));
   ipcMain.handle('precepts:delete', (_e, id) => store.deletePrecept(id));
   ipcMain.handle('precepts:reorder', (_e, ids) => store.reorderPrecepts(ids));
+  ipcMain.handle('plans:list', (_e, date) => store.listPlans(date ?? today()));
+  ipcMain.handle('plans:add', (_e, categoryId, text) => store.addPlan(today(), categoryId, text));
+  ipcMain.handle('plans:update', (_e, id, text) => store.updatePlan(id, text));
+  ipcMain.handle('plans:done', (_e, id, done) => store.setPlanDone(id, done));
+  ipcMain.handle('plans:delete', (_e, id) => store.deletePlan(id));
+  ipcMain.handle('plans:reorder', (_e, ids) => store.reorderPlans(ids));
 }
 
 function createWindow() {

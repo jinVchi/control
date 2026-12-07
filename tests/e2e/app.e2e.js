@@ -355,3 +355,104 @@ test('precepts: dragging one by its grip reorders the list, in view and edit mod
   assert.deepEqual(await saved(), ['先做最難的事', '不滑手機', '不熬夜']);
   t.diagnostic(`screenshot: ${await app.screenshot('precepts-drag')}`);
 });
+
+// 計劃 page as plain data: [[category, [text (✓ when done)]]]
+const plansView = (app, container = '#view-plans') =>
+  app.evaluate(`[...document.querySelectorAll('${container} .plan-group')].map((g) => [
+    g.dataset.category,
+    [...g.querySelectorAll('.plan-row')].map((r) => r.dataset.text + (r.dataset.done === '1' ? ' ✓' : '')),
+  ])`);
+const planRow = (category, text) => `#view-plans .plan-group[data-category=${q(category)}] .plan-row[data-text=${q(text)}]`;
+
+test('plans: the 計劃 tab sits right of 今天; create a category there and edit today\'s plans under it', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  const tabs = await app.evaluate(`[...document.querySelectorAll('.tab')].map((b) => b.textContent)`);
+  assert.equal(tabs[tabs.indexOf('今天') + 1], '計劃');
+
+  await app.evaluate(`api.addCategory('英語')`);
+  await openTab(app, 'plans');
+  assert.equal(await app.text('#view-plans h2'), '今日計劃');
+  assert.deepEqual(await plansView(app), []);
+
+  await app.click('#plans-edit-btn');
+  await fill(app, '#plan-category-input', '日語');
+  await submit(app, '#plan-category-form');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector('#view-plans .plan-group[data-category="日語"]')`), { what: 'category 日語' });
+
+  const addPlan = async (category, text) => {
+    const group = `#view-plans .plan-group[data-category=${q(category)}]`;
+    await fill(app, `${group} .plan-input`, text);
+    await submit(app, `${group} .plan-add-form`);
+    await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow(category, text))})`), { what: `plan ${text}` });
+  };
+  await addPlan('日語', '五十音');
+  await addPlan('日語', '聽力');
+  await addPlan('英語', '背單字');
+
+  await fill(app, `${planRow('日語', '五十音')} .plan-edit`, '片假名');
+  await app.evaluate(`window.confirm = () => true`);
+  await app.click(`${planRow('日語', '聽力')} [data-action=delete]`);
+  await app.waitFor(() => app.evaluate(`!document.querySelector(${q(planRow('日語', '聽力'))})`), { what: 'deleted plan gone' });
+
+  await app.click('#plans-edit-btn');
+  await app.waitFor(() => app.evaluate(`!document.getElementById('plan-category-form')`), { what: 'edit mode off' });
+  assert.deepEqual(await plansView(app), [
+    ['英語', ['背單字']],
+    ['日語', ['片假名']],
+  ]);
+  t.diagnostic(`screenshot: ${await app.screenshot('plans')}`);
+});
+
+test('plans: checking one off strikes it through, and the day\'s plans stay in the history', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await app.evaluate(`(async () => {
+    const c = await api.addCategory('日語');
+    for (const p of ['五十音', '聽力']) await api.addPlan(c.id, p);
+  })()`);
+  await openTab(app, 'plans');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow('日語', '聽力'))})`), { what: 'plans listed' });
+
+  await app.click(`${planRow('日語', '五十音')} .plan-done`);
+  await app.waitFor(async () => (await plansView(app))[0]?.[1][0] === '五十音 ✓', { what: 'plan checked' });
+  const line = await app.evaluate(`getComputedStyle(document.querySelector(${q(`${planRow('日語', '五十音')} .plan-text`)})).textDecorationLine`);
+  assert.equal(line, 'line-through');
+  assert.deepEqual(await plansView(app), [['日語', ['五十音 ✓', '聽力']]]);
+
+  await openTab(app, 'history');
+  await app.waitFor(async () => (await plansView(app, '#history-plans')).length > 0, { what: 'plans in history' });
+  assert.deepEqual(await plansView(app, '#history-plans'), [['日語', ['五十音 ✓', '聽力']]]);
+  t.diagnostic(`screenshot: ${await app.screenshot('plans-history')}`);
+});
+
+test('plans: dragging one by its grip reorders its category\'s list, and the order is saved', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await app.evaluate(`(async () => {
+    const c = await api.addCategory('日語');
+    for (const p of ['五十音', '聽力', '單字']) await api.addPlan(c.id, p);
+  })()`);
+  await openTab(app, 'plans');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow('日語', '單字'))})`), { what: 'plans listed' });
+  const saved = () => app.evaluate(`api.listPlans().then((gs) => gs[0].plans.map((p) => p.text))`);
+
+  await drag(app, `${planRow('日語', '單字')} .grip`, planRow('日語', '五十音'), 'before');
+  await app.waitFor(async () => (await saved())[0] === '單字', { what: 'order saved' });
+  assert.deepEqual(await saved(), ['單字', '五十音', '聽力']);
+});
+
+test('plans: today\'s lists start empty when a new day begins at 2 AM', async (t) => {
+  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T01:59:57' } });
+  t.after(() => app.close());
+
+  await app.evaluate(`api.addCategory('日語').then((c) => api.addPlan(c.id, '熬夜趕工'))`);
+  await openTab(app, 'plans');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow('日語', '熬夜趕工'))})`), { what: 'plan listed before 2 AM' });
+
+  await app.waitFor(() => app.evaluate(`!document.querySelector('#view-plans .plan-row')`), { timeout: 8000, what: 'plan list to roll over' });
+  assert.equal(await app.evaluate(`api.today()`), '2026-11-21');
+});

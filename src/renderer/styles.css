@@ -171,14 +171,25 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .redemption-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .redemption-list li .reward-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Precepts */
-.precepts-card { max-width: 720px; margin: 0 auto; }
-.precept-list { margin: 0; padding-left: 28px; }
-.precept-row { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.5; }
-.precept-row::marker { color: var(--accent); font-weight: 600; }
-.precept-text { white-space: pre-wrap; word-break: break-word; }
-.precept-row .grip { margin-right: 8px; opacity: 0.5; }
-.precept-row:hover .grip { opacity: 1; color: var(--accent); }
-.precept-row.editing { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
-.precept-row .precept-edit { flex: 1; width: auto; }
-.precept-add { margin-top: 14px; }
+/* Numbered text lists: 戒律 and 今日計劃 */
+.list-card { max-width: 720px; margin: 0 auto; }
+.text-list { margin: 0; padding-left: 28px; }
+.text-row { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.5; }
+.text-row::marker { color: var(--accent); font-weight: 600; }
+.row-text { white-space: pre-wrap; word-break: break-word; }
+.text-row .grip { margin-right: 8px; opacity: 0.5; }
+.text-row:hover .grip { opacity: 1; color: var(--accent); }
+.text-row.editing { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.text-row .row-edit { flex: 1; width: auto; }
+.list-add { margin-top: 14px; }
+
+/* Plans (計劃): one numbered list per category; a checked plan is struck through */
+.plan-group { margin-top: 14px; }
+.plan-group:first-child { margin-top: 0; }
+.plan-group-name { margin: 0 0 4px; font-size: 14px; color: var(--accent); }
+.plan-check { display: inline-flex; align-items: baseline; gap: 8px; cursor: pointer; }
+.plan-check input { accent-color: var(--accent); cursor: pointer; }
+.plan-row.done .plan-text { text-decoration: line-through; color: var(--muted); }
+.day-plans { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.day-plans h3 { margin-top: 0; }
+.day-plans .plan-check { cursor: default; }

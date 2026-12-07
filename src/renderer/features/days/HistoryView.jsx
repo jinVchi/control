@@ -1,8 +1,9 @@
 import { useDays } from './daysStore';
 import { DayDetail, DayTotal } from './DayDetail';
+import { DayPlans } from '../plans/DayPlans';
 
 export function HistoryView() {
-  const { days, historyDate, history } = useDays();
+  const { days, historyDate, history, historyPlans } = useDays();
   return (
     <div className="history-grid">
       <div className="card">
@@ -25,6 +26,7 @@ export function HistoryView() {
           <DayTotal id="history-total" day={history} />
         </div>
         <DayDetail id="history-detail" day={history} />
+        {history && <DayPlans id="history-plans" groups={historyPlans} />}
       </div>
     </div>
   );
