@@ -10,10 +10,12 @@ export function DayPlans({ groups, id }) {
             <ol className="text-list">
               {g.plans.map((p) => (
                 <li key={p.id} className={`text-row plan-row${p.done ? ' done' : ''}`} data-text={p.text} data-done={p.done ? '1' : '0'}>
-                  <span className="plan-check">
-                    <input type="checkbox" className="plan-done" checked={p.done} disabled />
-                    <span className="row-text plan-text">{p.text}</span>
-                  </span>
+                  <div className="plan-line">
+                    <span className="plan-check">
+                      <span className="row-text plan-text">{p.text}</span>
+                      <input type="checkbox" className="plan-done" checked={p.done} disabled />
+                    </span>
+                  </div>
                 </li>
               ))}
             </ol>

@@ -1,5 +1,5 @@
 // The 計劃 page. For now it holds 今日計劃: today's plans, one numbered list per category (類).
-// A plan is checked off with the box in front of it, which strikes it through.
+// A plan is checked off with the box at the end of its row, which strikes it through.
 // It works like 戒律: "編輯" switches the lists to inputs (saved when an edit is finished) and delete
 // buttons, and a plan is dragged by its ⠿ grip within its category in both modes. Only categories
 // with plans today are listed; in edit mode one form below picks a category (or creates one) and adds a plan to it.
@@ -64,18 +64,29 @@ function PlanRow({ plan, categoryId, editing }) {
       data-done={plan.done ? '1' : '0'}
       {...dropTarget({ ...sortable, onMove: (from, to, after) => store.move(categoryId, from, to, after) })}
     >
-      <span className="grip" title="拖動調整順序" {...dragHandle({ ...sortable, onEnd: () => store.saveOrder(categoryId) })}>
-        ⠿
-      </span>
       {editing ? (
-        <PlanEditor plan={plan} />
+        <>
+          <Grip sortable={sortable} onEnd={() => store.saveOrder(categoryId)} />
+          <PlanEditor plan={plan} />
+        </>
       ) : (
-        <label className="plan-check">
-          <input type="checkbox" className="plan-done" checked={plan.done} onChange={(e) => store.setDone(plan.id, e.target.checked)} />
-          <span className="row-text plan-text">{plan.text}</span>
-        </label>
+        <div className="plan-line">
+          <Grip sortable={sortable} onEnd={() => store.saveOrder(categoryId)} />
+          <label className="plan-check">
+            <span className="row-text plan-text">{plan.text}</span>
+            <input type="checkbox" className="plan-done" checked={plan.done} onChange={(e) => store.setDone(plan.id, e.target.checked)} />
+          </label>
+        </div>
       )}
     </li>
+  );
+}
+
+function Grip({ sortable, onEnd }) {
+  return (
+    <span className="grip" title="拖動調整順序" {...dragHandle({ ...sortable, onEnd })}>
+      ⠿
+    </span>
   );
 }
 

@@ -189,8 +189,11 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .plan-group { margin-top: 14px; }
 .plan-group:first-child { margin-top: 0; }
 .plan-group-name { margin: 0 0 4px; font-size: 14px; color: var(--accent); }
-.plan-check { display: inline-flex; align-items: baseline; gap: 8px; cursor: pointer; }
-.plan-check input { accent-color: var(--accent); cursor: pointer; }
+/* The row stays a list item (keeps its number); a flex line inside puts the box at the far end. */
+.plan-line { display: flex; align-items: center; gap: 8px; }
+.plan-line .grip { margin-right: 0; }
+.plan-check { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.plan-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .plan-row.done .plan-text { text-decoration: line-through; color: var(--muted); }
 .day-plans { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
 .day-plans h3 { margin-top: 0; }
