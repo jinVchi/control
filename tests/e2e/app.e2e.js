@@ -432,6 +432,18 @@ test('plans: checking one off strikes it through, and the day\'s plans stay in t
   assert.equal(line, 'line-through');
   assert.deepEqual(await plansView(app), [['日語', ['五十音 ✓', '聽力']]]);
 
+  // the done plan counts as a unit of 日語 today, and unchecking takes it back
+  await openTab(app, 'today');
+  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'unit from the done plan' });
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '日語', count: 1, tasks: [{ name: '（未指定任務）', count: '×1' }] }]);
+  await openTab(app, 'plans');
+  await app.click(`${planRow('日語', '聽力')} .plan-done`);
+  await app.waitFor(async () => (await plansView(app))[0]?.[1][1] === '聽力 ✓', { what: 'second plan checked' });
+  assert.equal(await app.text('#today-total'), '2 個單位');
+  await app.click(`${planRow('日語', '聽力')} .plan-done`);
+  await app.waitFor(async () => (await plansView(app))[0]?.[1][1] === '聽力', { what: 'second plan unchecked' });
+  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'unit taken back' });
+
   await openTab(app, 'history');
   await app.waitFor(async () => (await plansView(app, '#history-plans')).length > 0, { what: 'plans in history' });
   assert.deepEqual(await plansView(app, '#history-plans'), [['日語', ['五十音 ✓', '聽力']]]);

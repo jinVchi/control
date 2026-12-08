@@ -1,5 +1,7 @@
 // Plans (計劃): things the user means to do on a given day, each under one category (類, the same
-// categories units are counted under). Each day has its own lists.
+// categories units are counted under). Each day has its own lists. Checking a plan off counts
+// as one unit of its category on its day (units.plan_id points back to the plan); unchecking or
+// deleting it takes that unit back.
 
 function cleanText(text) {
   const clean = String(text ?? '').trim();
@@ -7,7 +9,7 @@ function cleanText(text) {
   return clean;
 }
 
-// CREATE IF NOT EXISTS adds the table to any existing database.
+// CREATE IF NOT EXISTS adds the table to any existing database. Runs after the units table exists.
 function migratePlans(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS plans (
@@ -20,6 +22,20 @@ function migratePlans(db) {
     );
     CREATE INDEX IF NOT EXISTS plans_day ON plans(day);
   `);
+  const columns = db.prepare('PRAGMA table_info(units)').all().map((c) => c.name);
+  if (!columns.includes('plan_id')) db.exec('ALTER TABLE units ADD COLUMN plan_id INTEGER REFERENCES plans(id)');
+}
+
+// Runs fn inside one transaction.
+function inTransaction(db, fn) {
+  db.exec('BEGIN');
+  try {
+    fn();
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }
 
 function plansStore(db) {
@@ -65,13 +81,24 @@ function plansStore(db) {
       db.prepare('UPDATE plans SET text = ? WHERE id = ?').run(cleanText(text), id);
     },
 
-    // Checked off (done) or not; a done plan stays in its day's list.
+    // Checked off (done) or not; a done plan stays in its day's list. Checking adds the plan's
+    // unit and unchecking removes it; setting the state it already has changes nothing.
     setPlanDone(id, done) {
-      db.prepare('UPDATE plans SET done = ? WHERE id = ?').run(done ? 1 : 0, id);
+      const plan = db.prepare('SELECT day, category_id AS categoryId, done FROM plans WHERE id = ?').get(id);
+      if (!plan || Boolean(plan.done) === Boolean(done)) return;
+      inTransaction(db, () => {
+        db.prepare('UPDATE plans SET done = ? WHERE id = ?').run(done ? 1 : 0, id);
+        if (done) db.prepare('INSERT INTO units (category_id, day, plan_id) VALUES (?, ?, ?)').run(plan.categoryId, plan.day, id);
+        else db.prepare('DELETE FROM units WHERE plan_id = ?').run(id);
+      });
     },
 
+    // A done plan's unit goes with it.
     deletePlan(id) {
-      db.prepare('DELETE FROM plans WHERE id = ?').run(id);
+      inTransaction(db, () => {
+        db.prepare('DELETE FROM units WHERE plan_id = ?').run(id);
+        db.prepare('DELETE FROM plans WHERE id = ?').run(id);
+      });
     },
   };
 }

@@ -1,7 +1,9 @@
 // 今日計劃: what the user means to do today, one list per category (類). The main process keeps
 // the lists per day and always answers with today's, so they start empty again at 2 AM.
+// A checked-off plan counts as a unit of its category, so checking and deleting also reload the day records.
 import { create } from 'zustand';
 import { api, attempt, succeeded } from '../../shared/api';
+import { refreshDays } from '../../shared/refresh';
 import { moveItem } from '../../shared/sortable';
 
 export const usePlans = create((set, get) => ({
@@ -26,12 +28,12 @@ export const usePlans = create((set, get) => ({
   },
   async setDone(id, done) {
     await attempt(() => api.setPlanDone(id, done));
-    await get().refresh();
+    await Promise.all([get().refresh(), refreshDays()]);
   },
   async remove(plan) {
     if (!window.confirm(`刪除計劃「${plan.text}」？`)) return;
     await attempt(() => api.deletePlan(plan.id));
-    await get().refresh();
+    await Promise.all([get().refresh(), refreshDays()]);
   },
 
   // Plans are dragged within their own category.

@@ -107,9 +107,58 @@ test('days with plans are kept in the history like days with units, done or not'
   store.setPlanDone(done.id, true);
 
   assert.deepEqual(store.listDays(), [
-    { date: DAY, units: 1 },
+    { date: DAY, units: 2 }, // the done plan counts as a unit
     { date: '2026-12-06', units: 0 },
     { date: '2026-12-05', units: 1 },
   ]);
   assert.deepEqual(store.listPlans('2026-12-06')[0].plans.map((p) => [p.text, p.done]), [['聽力', false]]);
+});
+
+// A day's units as [category, task, count] rows.
+const units = (store, day = DAY) => store.getDay(day).byCategory.flatMap((c) => c.tasks.map((t) => [c.name, t.name, t.units]));
+
+test("checking a plan off adds a unit to its category on the plan's day; unchecking takes it back", () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  const en = store.addCategory('英語');
+  store.addManualUnit({ date: DAY, categoryId: ja.id });
+  const a = store.addPlan(DAY, ja.id, '五十音');
+  const b = store.addPlan('2026-12-06', en.id, '背單字');
+
+  store.setPlanDone(a.id, true);
+  store.setPlanDone(b.id, true);
+  assert.deepEqual(units(store), [['日語', null, 2]]);
+  assert.deepEqual(units(store, '2026-12-06'), [['英語', null, 1]]);
+
+  store.setPlanDone(a.id, false);
+  assert.deepEqual(units(store), [['日語', null, 1]], 'only the unit the plan added is taken back');
+  assert.equal(store.getBalance().earned, 2);
+});
+
+test('checking a plan that is already checked does not add another unit', () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  const a = store.addPlan(DAY, ja.id, '五十音');
+
+  store.setPlanDone(a.id, true);
+  store.setPlanDone(a.id, true);
+  assert.deepEqual(units(store), [['日語', null, 1]]);
+
+  store.setPlanDone(a.id, false);
+  store.setPlanDone(a.id, false);
+  assert.deepEqual(units(store), []);
+});
+
+test("deleting a done plan takes its unit back; deleting an open one changes no units", () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  store.addManualUnit({ date: DAY, categoryId: ja.id });
+  const a = store.addPlan(DAY, ja.id, '五十音');
+  const b = store.addPlan(DAY, ja.id, '聽力');
+  store.setPlanDone(a.id, true);
+
+  store.deletePlan(b.id);
+  assert.deepEqual(units(store), [['日語', null, 2]]);
+  store.deletePlan(a.id);
+  assert.deepEqual(units(store), [['日語', null, 1]]);
 });
