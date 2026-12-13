@@ -178,6 +178,7 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .text-list { margin: 0; padding-left: 28px; }
 .text-row { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.5; }
 .text-row::marker { color: var(--accent); font-weight: 600; }
+.text-list.bullets { list-style: disc; }
 .row-text { white-space: pre-wrap; word-break: break-word; }
 .text-row .grip { margin-right: 8px; opacity: 0.5; }
 .text-row:hover .grip { opacity: 1; color: var(--accent); }

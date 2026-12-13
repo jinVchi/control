@@ -532,6 +532,7 @@ test('近日: sub-tabs 近日 and 今日; its categories are its own, and items 
     ['家務', ['修水龍頭']],
   ]);
   assert.equal(await app.evaluate(`api.listDays().then((d) => d.length)`), 0, 'no unit counted');
+  assert.equal(await app.evaluate(`getComputedStyle(document.querySelector('[data-list=upcoming] .text-list')).listStyleType`), 'disc', 'dots, not numbers');
   t.diagnostic(`screenshot: ${await app.screenshot('upcoming')}`);
 
   // the other sub-tab is still today's plans

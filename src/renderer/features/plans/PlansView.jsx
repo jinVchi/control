@@ -66,6 +66,7 @@ function Upcoming() {
       emptyText={{ view: '近日還沒有安排，點「編輯」新增。', edit: '在下面選一個類（或新建一個），再輸入事項。' }}
       placeholders={{ item: '近日要做的事', category: '新類名稱，例如：旅行' }}
       GroupName={UpcomingGroupName}
+      bullets
     />
   );
 }

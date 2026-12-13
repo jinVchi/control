@@ -11,12 +11,14 @@
 //             move(categoryId, fromId, toId, after), saveOrder(categoryId)
 // prefix:     makes the DOM ids (`${prefix}-add-form` …) and keeps drags inside this list
 // GroupName:  optional component({ group, editing }) for a category's heading
+// bullets:    dots in front of the items instead of numbers
 import { useEffect, useRef, useState } from 'react';
 import { flash } from '../../shared/flashStore';
 import { dragHandle, dropTarget, useIsDragging } from '../../shared/sortable';
 import { useCommit } from '../../shared/useCommit';
 
-export function CategorizedList({ prefix, title, groups, categories, editing, picked, actions, emptyText, placeholders, GroupName = PlainName }) {
+export function CategorizedList({ prefix, title, groups, categories, editing, picked, actions, emptyText, placeholders, GroupName = PlainName, bullets = false }) {
+  const List = bullets ? 'ul' : 'ol';
   return (
     <div className="card list-card" data-list={prefix}>
       <div className="day-head">
@@ -29,11 +31,11 @@ export function CategorizedList({ prefix, title, groups, categories, editing, pi
         {groups.map((g) => (
           <section key={g.categoryId} className="plan-group" data-category={g.name}>
             <GroupName group={g} editing={editing} />
-            <ol className="text-list">
+            <List className={`text-list${bullets ? ' bullets' : ''}`}>
               {g.items.map((item) => (
                 <ItemRow key={item.id} prefix={prefix} item={item} categoryId={g.categoryId} editing={editing} actions={actions} />
               ))}
-            </ol>
+            </List>
           </section>
         ))}
       </div>
