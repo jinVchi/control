@@ -42,6 +42,16 @@ contextBridge.exposeInMainWorld('api', {
   setPlanDone: call('plans:done'), // (id, done) checked off or not
   deletePlan: call('plans:delete'),
   reorderPlans: call('plans:reorder'), // [id, ...] of one category's plans today, in the wanted order
+  // 近日: its own categories, not tied to a day; checking an item off counts no unit
+  listUpcoming: call('upcoming:list'), // [{ categoryId, name, items: [{ id, text, done }] }], every category
+  addUpcomingCategory: call('upcoming:add-category'), // (name) → { id, name }; an existing name gives that one
+  renameUpcomingCategory: call('upcoming:rename-category'), // (id, name)
+  deleteUpcomingCategory: call('upcoming:delete-category'), // its items go with it
+  addUpcomingItem: call('upcoming:add'), // (categoryId, text)
+  updateUpcomingItem: call('upcoming:update'), // (id, text)
+  setUpcomingDone: call('upcoming:done'), // (id, done)
+  deleteUpcomingItem: call('upcoming:delete'),
+  reorderUpcomingItems: call('upcoming:reorder'), // [id, ...] of one category, in the wanted order
   onTick: (cb) => ipcRenderer.on('timer:tick', (_e, state) => cb(state)),
   onUnitCompleted: (cb) => ipcRenderer.on('unit:completed', (_e, info) => cb(info)),
   onDayChanged: (cb) => ipcRenderer.on('day:changed', (_e, day) => cb(day)),

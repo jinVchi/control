@@ -128,6 +128,15 @@ function registerIpc() {
   ipcMain.handle('plans:done', (_e, id, done) => store.setPlanDone(id, done));
   ipcMain.handle('plans:delete', (_e, id) => store.deletePlan(id));
   ipcMain.handle('plans:reorder', (_e, ids) => store.reorderPlans(ids));
+  ipcMain.handle('upcoming:list', () => store.listUpcoming());
+  ipcMain.handle('upcoming:add-category', (_e, name) => store.addUpcomingCategory(name));
+  ipcMain.handle('upcoming:rename-category', (_e, id, name) => store.renameUpcomingCategory(id, name));
+  ipcMain.handle('upcoming:delete-category', (_e, id) => store.deleteUpcomingCategory(id));
+  ipcMain.handle('upcoming:add', (_e, categoryId, text) => store.addUpcomingItem(categoryId, text));
+  ipcMain.handle('upcoming:update', (_e, id, text) => store.updateUpcomingItem(id, text));
+  ipcMain.handle('upcoming:done', (_e, id, done) => store.setUpcomingDone(id, done));
+  ipcMain.handle('upcoming:delete', (_e, id) => store.deleteUpcomingItem(id));
+  ipcMain.handle('upcoming:reorder', (_e, ids) => store.reorderUpcomingItems(ids));
 }
 
 function createWindow() {

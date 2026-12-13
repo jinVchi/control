@@ -8,6 +8,7 @@ import { HistoryView } from './features/days/HistoryView';
 import { ManageView } from './features/manage/ManageView';
 import { usePlans } from './features/plans/plansStore';
 import { PlansView } from './features/plans/PlansView';
+import { useUpcoming } from './features/plans/upcomingStore';
 import { usePrecepts } from './features/precepts/preceptsStore';
 import { PreceptsView } from './features/precepts/PreceptsView';
 import { useRewards } from './features/rewards/rewardsStore';
@@ -18,7 +19,7 @@ const PAGES = { today: TodayView, plans: PlansView, history: HistoryView, precep
 
 // Opening a tab reloads what it shows.
 const LOADERS = {
-  plans: () => usePlans.getState().refresh(),
+  plans: () => Promise.all([usePlans.getState().refresh(), useUpcoming.getState().refresh()]),
   history: () => useDays.getState().refresh(),
   precepts: () => usePrecepts.getState().refresh(),
   rewards: () => useRewards.getState().refresh(),

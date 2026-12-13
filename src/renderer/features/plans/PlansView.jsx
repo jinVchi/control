@@ -1,184 +1,92 @@
-// The 計劃 page. For now it holds 今日計劃: today's plans, one numbered list per category (類).
-// A plan is checked off with the box at the end of its row, which strikes it through.
-// It works like 戒律: "編輯" switches the lists to inputs (saved when an edit is finished) and delete
-// buttons, and a plan is dragged by its ⠿ grip within its category in both modes. Only categories
-// with plans today are listed; in edit mode one form below picks a category (or creates one) and adds a plan to it.
-import { useEffect, useRef, useState } from 'react';
-import { flash } from '../../shared/flashStore';
-import { dragHandle, dropTarget, useIsDragging } from '../../shared/sortable';
+// The 計劃 page: sub-tabs 近日 and 今日, each a CategorizedList. Only the open one is drawn.
+//   近日: things coming up, under categories of its own; it stays until the user changes it.
+//   今日: today's plans under the 類 units are counted under; a new list each day, and a
+//         checked-off plan counts as a unit.
+import { useEffect, useState } from 'react';
 import { useCommit } from '../../shared/useCommit';
 import { useCatalog } from '../catalog/catalogStore';
+import { CategorizedList } from './CategorizedList';
 import { usePlans } from './plansStore';
+import { useUpcoming } from './upcomingStore';
+
+const SUBTABS = [
+  ['upcoming', '近日'],
+  ['today', '今日'],
+];
 
 export function PlansView() {
-  return <TodayPlans />;
-}
-
-function TodayPlans() {
-  const { groups, editing } = usePlans();
-  const empty = editing ? '在下面選一個類，再輸入今天要做的事。' : '今天還沒有計劃，點「編輯」新增。';
-
+  const [open, setOpen] = useState('today');
   return (
-    <div className="card list-card">
-      <div className="day-head">
-        <h2>今日計劃</h2>
-        <button className={`btn small${editing ? '' : ' ghost'}`} id="plans-edit-btn" onClick={usePlans.getState().toggleEditing}>
-          {editing ? '完成' : '編輯'}
-        </button>
-      </div>
-      <div id="plan-groups">
-        {groups.map((g) => (
-          <PlanGroup key={g.categoryId} group={g} editing={editing} />
+    <div className="plans-page">
+      <nav className="subtabs" id="plans-subtabs">
+        {SUBTABS.map(([key, label]) => (
+          <button key={key} className={`subtab${key === open ? ' active' : ''}`} data-subtab={key} onClick={() => setOpen(key)}>
+            {label}
+          </button>
         ))}
-      </div>
-      <p id="plans-empty" className="muted small" hidden={groups.length > 0}>
-        {empty}
-      </p>
-      {editing && <AddPlanForm />}
+      </nav>
+      {open === 'today' ? <TodayPlans /> : <Upcoming />}
     </div>
   );
 }
 
-function PlanGroup({ group, editing }) {
+function TodayPlans() {
+  const { groups, editing, pickedCategoryId } = usePlans();
+  const categories = useCatalog((s) => s.categories);
   return (
-    <section className="plan-group" data-category={group.name}>
-      <h3 className="plan-group-name">{group.name}</h3>
-      <ol className="text-list">
-        {group.plans.map((p) => (
-          <PlanRow key={p.id} plan={p} categoryId={group.categoryId} editing={editing} />
-        ))}
-      </ol>
-    </section>
+    <CategorizedList
+      prefix="plan"
+      title="今日計劃"
+      groups={groups}
+      categories={categories}
+      editing={editing}
+      picked={pickedCategoryId}
+      actions={usePlans.getState()}
+      emptyText={{ view: '今天還沒有計劃，點「編輯」新增。', edit: '在下面選一個類，再輸入今天要做的事。' }}
+      placeholders={{ item: '今天要做的事', category: '新類名稱，例如：日語' }}
+    />
   );
 }
 
-function PlanRow({ plan, categoryId, editing }) {
-  const store = usePlans.getState();
-  const dragging = useIsDragging('plan', plan.id);
-  const sortable = { kind: 'plan', group: `plans-${categoryId}`, id: plan.id };
+// Outside edit mode only categories with items are shown; in edit mode every one is, so an empty
+// one can still be renamed or deleted.
+function Upcoming() {
+  const { groups, editing, pickedCategoryId } = useUpcoming();
+  const shown = editing ? groups : groups.filter((g) => g.items.length > 0);
+  const categories = groups.map((g) => ({ id: g.categoryId, name: g.name }));
   return (
-    <li
-      className={`text-row plan-row${editing ? ' editing' : ''}${plan.done ? ' done' : ''}${dragging ? ' dragging' : ''}`}
-      data-id={plan.id}
-      data-text={plan.text}
-      data-done={plan.done ? '1' : '0'}
-      {...dropTarget({ ...sortable, onMove: (from, to, after) => store.move(categoryId, from, to, after) })}
-    >
-      {editing ? (
-        <>
-          <Grip sortable={sortable} onEnd={() => store.saveOrder(categoryId)} />
-          <PlanEditor plan={plan} />
-        </>
-      ) : (
-        <div className="plan-line">
-          <Grip sortable={sortable} onEnd={() => store.saveOrder(categoryId)} />
-          <label className="plan-check">
-            <span className="row-text plan-text">{plan.text}</span>
-            <input type="checkbox" className="plan-done" checked={plan.done} onChange={(e) => store.setDone(plan.id, e.target.checked)} />
-          </label>
-        </div>
-      )}
-    </li>
+    <CategorizedList
+      prefix="upcoming"
+      title="近日安排"
+      groups={shown}
+      categories={categories}
+      editing={editing}
+      picked={pickedCategoryId}
+      actions={useUpcoming.getState()}
+      emptyText={{ view: '近日還沒有安排，點「編輯」新增。', edit: '在下面選一個類（或新建一個），再輸入事項。' }}
+      placeholders={{ item: '近日要做的事', category: '新類名稱，例如：旅行' }}
+      GroupName={UpcomingGroupName}
+    />
   );
 }
 
-function Grip({ sortable, onEnd }) {
-  return (
-    <span className="grip" title="拖動調整順序" {...dragHandle({ ...sortable, onEnd })}>
-      ⠿
-    </span>
-  );
+// In edit mode a 近日 category's name is an input (saved when the edit is finished) with 刪除類.
+function UpcomingGroupName({ group, editing }) {
+  return editing ? <CategoryNameEditor group={group} /> : <h3 className="plan-group-name">{group.name}</h3>;
 }
 
-function PlanEditor({ plan }) {
-  const [text, setText] = useState(plan.text);
-  useEffect(() => setText(plan.text), [plan.text]);
+function CategoryNameEditor({ group }) {
+  const [name, setName] = useState(group.name);
+  useEffect(() => setName(group.name), [group.name]);
   const input = useCommit(async (value) => {
-    if (!(await usePlans.getState().update(plan.id, value))) setText(plan.text); // put the stored text back
+    if (!(await useUpcoming.getState().renameCategory(group.categoryId, value))) setName(group.name); // put the stored name back
   });
   return (
-    <>
-      <input ref={input} className="text-input row-edit plan-edit" type="text" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
-      <button className="link-btn danger" data-action="delete" onClick={() => usePlans.getState().remove(plan)}>
-        刪除
+    <div className="plan-group-edit">
+      <input ref={input} className="text-input category-rename" type="text" maxLength={30} value={name} onChange={(e) => setName(e.target.value)} />
+      <button className="link-btn danger" data-action="delete-category" onClick={() => useUpcoming.getState().deleteCategory(group)}>
+        刪除類
       </button>
-    </>
-  );
-}
-
-const NEW = 'new'; // the picker's "＋ 新類…" option
-
-// Pick a category, then type the plan. "＋ 新類…" shows a name field instead; the category is
-// created (the same 類 used on the 今天 page) when the plan is added. The pick is kept for the next plan.
-function AddPlanForm() {
-  const categories = useCatalog((s) => s.categories);
-  const picked = usePlans((s) => s.pickedCategoryId);
-  const [newName, setNewName] = useState('');
-  const [text, setText] = useState('');
-  const textInput = useRef(null);
-  const nameInput = useRef(null);
-  const choice = picked === NEW || categories.some((c) => c.id === picked) ? picked : '';
-
-  const pick = (value) => {
-    const next = value === NEW ? NEW : Number(value) || null;
-    usePlans.getState().pick(next);
-    setTimeout(() => (next === NEW ? nameInput : textInput).current?.focus()); // once the field is shown
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!choice) return flash('請先選擇一個類');
-    let categoryId = choice;
-    if (choice === NEW) {
-      const created = await useCatalog.getState().addCategory(newName);
-      if (!created) return;
-      categoryId = created.id;
-      usePlans.getState().pick(categoryId);
-      setNewName('');
-    }
-    if (await usePlans.getState().add(categoryId, text)) setText('');
-    textInput.current?.focus();
-  };
-
-  return (
-    <form id="plan-add-form" className="inline-form list-add" onSubmit={submit}>
-      <select id="plan-category" value={choice === '' ? '' : String(choice)} onChange={(e) => pick(e.target.value)}>
-        <option value="">選擇類…</option>
-        {categories.map((c) => (
-          <option key={c.id} value={String(c.id)}>
-            {c.name}
-          </option>
-        ))}
-        <option value={NEW}>＋ 新類…</option>
-      </select>
-      {choice === NEW && (
-        <input
-          ref={nameInput}
-          id="plan-category-name"
-          className="text-input plan-category-name"
-          type="text"
-          placeholder="新類名稱，例如：日語"
-          maxLength={30}
-          autoComplete="off"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-        />
-      )}
-      <input
-        ref={textInput}
-        id="plan-input"
-        className="text-input"
-        type="text"
-        placeholder="今天要做的事"
-        maxLength={200}
-        autoComplete="off"
-        disabled={!choice}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <button className="btn small" type="submit" disabled={!choice}>
-        新增
-      </button>
-    </form>
+    </div>
   );
 }

@@ -376,7 +376,7 @@ test('plans: the 計劃 tab sits right of 今天; pick (or create) a category, t
   assert.equal(await app.text('#view-plans h2'), '今日計劃');
   assert.deepEqual(await plansView(app), []);
 
-  await app.click('#plans-edit-btn');
+  await app.click('#plan-edit-btn');
   assert.equal(await app.evaluate(`document.getElementById('plan-input').disabled`), true, 'no category picked yet');
   assert.equal(await app.evaluate(`document.querySelectorAll('#view-plans .plan-group').length`), 0, 'empty categories are not listed');
 
@@ -406,7 +406,7 @@ test('plans: the 計劃 tab sits right of 今天; pick (or create) a category, t
   await app.click(`${planRow('日語', '聽力')} [data-action=delete]`);
   await app.waitFor(() => app.evaluate(`!document.querySelector(${q(planRow('日語', '聽力'))})`), { what: 'deleted plan gone' });
 
-  await app.click('#plans-edit-btn');
+  await app.click('#plan-edit-btn');
   await app.waitFor(() => app.evaluate(`!document.getElementById('plan-add-form')`), { what: 'edit mode off' });
   assert.deepEqual(await plansView(app), [
     ['英語', ['背單字']],
@@ -477,4 +477,108 @@ test('plans: today\'s lists start empty when a new day begins at 2 AM', async (t
 
   await app.waitFor(() => app.evaluate(`!document.querySelector('#view-plans .plan-row')`), { timeout: 8000, what: 'plan list to roll over' });
   assert.equal(await app.evaluate(`api.today()`), '2026-11-21');
+});
+
+const upcomingView = (app) => plansView(app);
+const upcomingRow = (category, text) => `#view-plans .plan-group[data-category=${q(category)}] .plan-row[data-text=${q(text)}]`;
+
+async function openUpcoming(app) {
+  await openTab(app, 'plans');
+  await app.click('[data-subtab=upcoming]');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector('[data-list=upcoming]')`), { what: '近日 sub-tab' });
+}
+
+async function addUpcoming(app, { newCategory, category, text }) {
+  if (newCategory) {
+    await fill(app, '#upcoming-category', 'new');
+    await app.waitFor(() => app.evaluate(`!!document.getElementById('upcoming-category-name')`), { what: 'new category field' });
+    await fill(app, '#upcoming-category-name', newCategory);
+  } else if (category) {
+    const id = await app.evaluate(`[...document.querySelectorAll('#upcoming-category option')].find((o) => o.textContent === ${q(category)}).value`);
+    await fill(app, '#upcoming-category', id);
+  }
+  await fill(app, '#upcoming-input', text);
+  await submit(app, '#upcoming-add-form');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector('#view-plans .plan-row[data-text=${q(text)}]')`), { what: `近日 ${text}` });
+}
+
+test('近日: sub-tabs 近日 and 今日; its categories are its own, and items can be checked off without counting units', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await app.evaluate(`api.addCategory('日語')`);
+  await openTab(app, 'plans');
+  const subtabs = await app.evaluate(`[...document.querySelectorAll('#plans-subtabs .subtab')].map((b) => b.textContent)`);
+  assert.deepEqual(subtabs, ['近日', '今日']);
+  assert.equal(await app.text('#plans-subtabs .subtab.active'), '今日', '今日 is open first');
+
+  await openUpcoming(app);
+  const offered = () => app.evaluate(`[...document.querySelectorAll('#upcoming-category option')].map((o) => o.textContent)`);
+  await app.click('#upcoming-edit-btn');
+  assert.deepEqual(await offered(), ['選擇類…', '＋ 新類…'], 'the 類 units use are not offered');
+
+  await addUpcoming(app, { newCategory: '旅行', text: '訂機票' });
+  await addUpcoming(app, { text: '辦簽證' });
+  await addUpcoming(app, { newCategory: '家務', text: '修水龍頭' });
+  assert.deepEqual(await offered(), ['選擇類…', '旅行', '家務', '＋ 新類…']);
+  assert.deepEqual(await app.evaluate(`api.listCategories().then((cs) => cs.map((c) => c.name))`), ['日語'], '近日 categories stay out of 類');
+
+  await app.click('#upcoming-edit-btn');
+  await app.waitFor(() => app.evaluate(`!document.getElementById('upcoming-add-form')`), { what: 'edit mode off' });
+  await app.click(`${upcomingRow('旅行', '訂機票')} .plan-done`);
+  await app.waitFor(async () => (await upcomingView(app))[0]?.[1][0] === '訂機票 ✓', { what: 'item checked' });
+  assert.deepEqual(await upcomingView(app), [
+    ['旅行', ['訂機票 ✓', '辦簽證']],
+    ['家務', ['修水龍頭']],
+  ]);
+  assert.equal(await app.evaluate(`api.listDays().then((d) => d.length)`), 0, 'no unit counted');
+  t.diagnostic(`screenshot: ${await app.screenshot('upcoming')}`);
+
+  // the other sub-tab is still today's plans
+  await app.click('[data-subtab=today]');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector('[data-list=plan]')`), { what: '今日 sub-tab' });
+  assert.equal(await app.text('#view-plans h2'), '今日計劃');
+});
+
+test('近日: a category can be renamed or deleted (with its items) in edit mode', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  await app.evaluate(`(async () => {
+    const trip = await api.addUpcomingCategory('旅行');
+    await api.addUpcomingItem(trip.id, '訂機票');
+    const home = await api.addUpcomingCategory('家務');
+    await api.addUpcomingItem(home.id, '修水龍頭');
+    await api.addUpcomingCategory('空的');
+  })()`);
+  await openUpcoming(app);
+  await app.waitFor(async () => (await upcomingView(app)).length === 2, { what: '近日 listed' });
+  assert.deepEqual((await upcomingView(app)).map(([c]) => c), ['旅行', '家務'], 'an empty category is not shown outside edit mode');
+
+  await app.click('#upcoming-edit-btn');
+  await app.waitFor(async () => (await upcomingView(app)).length === 3, { what: 'every category in edit mode' });
+  await fill(app, '#view-plans .plan-group[data-category="旅行"] .category-rename', '出國');
+  await app.waitFor(async () => (await upcomingView(app))[0]?.[0] === '出國', { what: 'category renamed' });
+
+  await app.evaluate(`window.confirm = () => true`);
+  await app.click('#view-plans .plan-group[data-category="家務"] [data-action=delete-category]');
+  await app.waitFor(async () => (await upcomingView(app)).length === 2, { what: 'category deleted' });
+  assert.deepEqual(await upcomingView(app), [
+    ['出國', ['訂機票']],
+    ['空的', []],
+  ]);
+});
+
+test('近日: the list stays when a new day begins at 2 AM', async (t) => {
+  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T01:59:57' } });
+  t.after(() => app.close());
+
+  await app.evaluate(`api.addUpcomingCategory('旅行').then((c) => api.addUpcomingItem(c.id, '訂機票'))`);
+  await openUpcoming(app);
+  await app.waitFor(async () => (await upcomingView(app)).length === 1, { what: '近日 listed' });
+
+  await app.waitFor(async () => (await app.evaluate(`api.today()`)) === '2026-11-21', { timeout: 8000, what: 'the day to change' });
+  await openTab(app, 'today');
+  await openUpcoming(app); // reopening the tab reloads it
+  assert.deepEqual(await upcomingView(app), [['旅行', ['訂機票']]]);
 });

@@ -3,6 +3,7 @@ const { dayKey } = require('./dates');
 const { migrateRewards, rewardsStore } = require('./rewards');
 const { migratePrecepts, preceptsStore } = require('./precepts');
 const { migratePlans, plansStore } = require('./plans');
+const { migrateUpcoming, upcomingStore } = require('./upcoming');
 
 // node:sqlite returns null-prototype rows; callers get plain objects.
 const plain = (rows) => rows.map((r) => ({ ...r }));
@@ -59,6 +60,7 @@ function migrate(db) {
   migrateRewards(db);
   migratePrecepts(db);
   migratePlans(db);
+  migrateUpcoming(db);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -96,6 +98,7 @@ function createStore(dbPath) {
     ...rewardsStore(db),
     ...preceptsStore(db),
     ...plansStore(db),
+    ...upcomingStore(db),
 
     addCategory(name) {
       return getOrCreate('categories', '1 = 1', [], name, (clean) =>

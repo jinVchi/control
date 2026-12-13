@@ -198,3 +198,11 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .day-plans { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
 .day-plans h3 { margin-top: 0; }
 .day-plans .plan-check { cursor: default; }
+
+/* Sub-tabs inside a page (計劃: 近日 / 今日): a segmented control above the card */
+.subtabs { display: flex; gap: 4px; width: max-content; margin: 0 auto 14px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.subtab { font: inherit; font-size: 14px; padding: 5px 18px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
+.subtab:hover { color: var(--text); }
+.subtab.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.plan-group-edit { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.plan-group-edit .category-rename { flex: 0 1 200px; font-size: 14px; color: var(--accent); }
