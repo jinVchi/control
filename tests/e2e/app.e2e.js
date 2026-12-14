@@ -362,6 +362,11 @@ const plansView = (app, container = '#view-plans') =>
     g.dataset.category,
     [...g.querySelectorAll('.plan-row')].map((r) => r.dataset.text + (r.dataset.done === '1' ? ' ✓' : '')),
   ])`);
+async function openTodayPlans(app) {
+  await openTab(app, 'plans');
+  await app.click('[data-subtab=today]');
+  await app.waitFor(() => app.evaluate(`!!document.querySelector('[data-list=plan]')`), { what: '今日 sub-tab' });
+}
 const planRow = (category, text) => `#view-plans .plan-group[data-category=${q(category)}] .plan-row[data-text=${q(text)}]`;
 
 test('plans: the 計劃 tab sits right of 今天; pick (or create) a category, type the plan, edit and delete', async (t) => {
@@ -372,7 +377,7 @@ test('plans: the 計劃 tab sits right of 今天; pick (or create) a category, t
   assert.equal(tabs[tabs.indexOf('今天') + 1], '計劃');
 
   await app.evaluate(`api.addCategory('英語')`);
-  await openTab(app, 'plans');
+  await openTodayPlans(app);
   assert.equal(await app.text('#view-plans h2'), '今日計劃');
   assert.deepEqual(await plansView(app), []);
 
@@ -423,7 +428,7 @@ test('plans: checking one off strikes it through, and the day\'s plans stay in t
     const c = await api.addCategory('日語');
     for (const p of ['五十音', '聽力']) await api.addPlan(c.id, p);
   })()`);
-  await openTab(app, 'plans');
+  await openTodayPlans(app);
   await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow('日語', '聽力'))})`), { what: 'plans listed' });
 
   await app.click(`${planRow('日語', '五十音')} .plan-done`);
@@ -436,7 +441,7 @@ test('plans: checking one off strikes it through, and the day\'s plans stay in t
   await openTab(app, 'today');
   await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'unit from the done plan' });
   assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '日語', count: 1, tasks: [{ name: '（未指定任務）', count: '×1' }] }]);
-  await openTab(app, 'plans');
+  await openTodayPlans(app);
   await app.click(`${planRow('日語', '聽力')} .plan-done`);
   await app.waitFor(async () => (await plansView(app))[0]?.[1][1] === '聽力 ✓', { what: 'second plan checked' });
   assert.equal(await app.text('#today-total'), '2 個單位');
@@ -458,7 +463,7 @@ test('plans: dragging one by its grip reorders its category\'s list, and the ord
     const c = await api.addCategory('日語');
     for (const p of ['五十音', '聽力', '單字']) await api.addPlan(c.id, p);
   })()`);
-  await openTab(app, 'plans');
+  await openTodayPlans(app);
   await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow('日語', '單字'))})`), { what: 'plans listed' });
   const saved = () => app.evaluate(`api.listPlans().then((gs) => gs[0].plans.map((p) => p.text))`);
 
@@ -472,7 +477,7 @@ test('plans: today\'s lists start empty when a new day begins at 2 AM', async (t
   t.after(() => app.close());
 
   await app.evaluate(`api.addCategory('日語').then((c) => api.addPlan(c.id, '熬夜趕工'))`);
-  await openTab(app, 'plans');
+  await openTodayPlans(app);
   await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow('日語', '熬夜趕工'))})`), { what: 'plan listed before 2 AM' });
 
   await app.waitFor(() => app.evaluate(`!document.querySelector('#view-plans .plan-row')`), { timeout: 8000, what: 'plan list to roll over' });
@@ -510,7 +515,7 @@ test('近日: sub-tabs 近日 and 今日; its categories are its own, and items 
   await openTab(app, 'plans');
   const subtabs = await app.evaluate(`[...document.querySelectorAll('#plans-subtabs .subtab')].map((b) => b.textContent)`);
   assert.deepEqual(subtabs, ['近日', '今日']);
-  assert.equal(await app.text('#plans-subtabs .subtab.active'), '今日', '今日 is open first');
+  assert.equal(await app.text('#plans-subtabs .subtab.active'), '近日', '近日 is open first');
 
   await openUpcoming(app);
   const offered = () => app.evaluate(`[...document.querySelectorAll('#upcoming-category option')].map((o) => o.textContent)`);

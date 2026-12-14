@@ -1,4 +1,4 @@
-// The 計劃 page: sub-tabs 近日 and 今日, each a CategorizedList. Only the open one is drawn.
+// The 計劃 page: sub-tabs 近日 and 今日, each a CategorizedList. Only the open one is drawn; 近日 opens first.
 //   近日: things coming up, under categories of its own; it stays until the user changes it.
 //   今日: today's plans under the 類 units are counted under; a new list each day, and a
 //         checked-off plan counts as a unit.
@@ -15,7 +15,7 @@ const SUBTABS = [
 ];
 
 export function PlansView() {
-  const [open, setOpen] = useState('today');
+  const [open, setOpen] = useState('upcoming');
   return (
     <div className="plans-page">
       <nav className="subtabs" id="plans-subtabs">
