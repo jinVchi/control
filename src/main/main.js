@@ -8,6 +8,7 @@ const { dayKey } = require('../core/dates');
 const { showCompletionPopup } = require('./notify');
 const { ensureStartMenuShortcut } = require('./shortcut');
 const { createTray } = require('./tray');
+const { loadWindowState, trackWindowState } = require('./windowState');
 const { HEADLESS } = require('./env');
 const clock = require('./clock');
 
@@ -139,11 +140,16 @@ function registerIpc() {
   ipcMain.handle('upcoming:reorder', (_e, ids) => store.reorderUpcomingItems(ids));
 }
 
+const DEFAULT_SIZE = { width: 960, height: 680 };
+
 function createWindow() {
+  // Opens with the size, place and maximized/minimized state it was closed in (not in headless runs).
+  const state = HEADLESS ? DEFAULT_SIZE : loadWindowState(DEFAULT_SIZE);
   win = new BrowserWindow({
-    show: !HEADLESS,
-    width: 960,
-    height: 680,
+    show: false,
+    ...('x' in state && { x: state.x, y: state.y }), // left out: centred
+    width: state.width,
+    height: state.height,
     minWidth: 720,
     minHeight: 520,
     title: 'Control',
@@ -157,6 +163,7 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, '..', '..', 'build', 'renderer', 'index.html')); // built by `npm run build` (Vite)
+  if (!HEADLESS) trackWindowState(win, state); // shows it; registered before the close handler below so it saves first
   // Closing the window keeps Control running in the tray (silently) so the timer continues.
   win.on('close', (e) => {
     if (quitting) return;
