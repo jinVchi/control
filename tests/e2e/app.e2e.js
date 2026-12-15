@@ -404,6 +404,11 @@ test('plans: the 計劃 tab sits right of 今天; pick (or create) a category, t
     ['英語', ['背單字']],
     ['日語', ['五十音', '聽力']],
   ]);
+  assert.equal(
+    await app.evaluate(`!!(document.getElementById('plan-add-form').compareDocumentPosition(document.getElementById('plan-groups')) & Node.DOCUMENT_POSITION_FOLLOWING)`),
+    true,
+    'the add form sits above the lists, so adding never needs a scroll to the bottom',
+  );
   t.diagnostic(`screenshot: ${await app.screenshot('plans-editing')}`);
 
   await fill(app, `${planRow('日語', '五十音')} .plan-edit`, '片假名');

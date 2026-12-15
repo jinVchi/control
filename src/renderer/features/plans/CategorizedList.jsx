@@ -2,7 +2,7 @@
 // An item is checked off with the box at the end of its row, which strikes it through.
 // It works like 戒律: "編輯" switches the lists to inputs (saved when an edit is finished) and
 // delete buttons, and an item is dragged by its ⠿ grip within its category in both modes. In edit
-// mode one form below picks a category (or creates one with "＋ 新類…") and adds an item to it.
+// mode one form at the top (so adding never needs a scroll) picks a category (or creates one with "＋ 新類…") and adds an item to it.
 //
 // groups:     [{ categoryId, name, items: [{ id, text, done }] }] to show
 // categories: [{ id, name }] the picker offers
@@ -27,6 +27,7 @@ export function CategorizedList({ prefix, title, groups, categories, editing, pi
           {editing ? '完成' : '編輯'}
         </button>
       </div>
+      {editing && <AddItemForm prefix={prefix} categories={categories} picked={picked} actions={actions} placeholders={placeholders} />}
       <div id={`${prefix}-groups`}>
         {groups.map((g) => (
           <section key={g.categoryId} className="plan-group" data-category={g.name}>
@@ -42,7 +43,6 @@ export function CategorizedList({ prefix, title, groups, categories, editing, pi
       <p id={`${prefix}-empty`} className="muted small" hidden={groups.length > 0}>
         {editing ? emptyText.edit : emptyText.view}
       </p>
-      {editing && <AddItemForm prefix={prefix} categories={categories} picked={picked} actions={actions} placeholders={placeholders} />}
     </div>
   );
 }
@@ -138,7 +138,7 @@ function AddItemForm({ prefix, categories, picked, actions, placeholders }) {
   };
 
   return (
-    <form id={`${prefix}-add-form`} className="inline-form list-add" onSubmit={submit}>
+    <form id={`${prefix}-add-form`} className="inline-form list-add at-top" onSubmit={submit}>
       <select id={`${prefix}-category`} value={choice === '' ? '' : String(choice)} onChange={(e) => pick(e.target.value)}>
         <option value="">選擇類…</option>
         {categories.map((c) => (

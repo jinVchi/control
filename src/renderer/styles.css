@@ -185,6 +185,7 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .text-row.editing { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .text-row .row-edit { flex: 1; width: auto; }
 .list-add { margin-top: 14px; }
+.list-add.at-top { margin: 4px 0 14px; }
 
 /* Plans (計劃): one numbered list per category; a checked plan is struck through */
 .plan-group { margin-top: 14px; }

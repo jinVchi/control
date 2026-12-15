@@ -42,7 +42,7 @@ function TodayPlans() {
       editing={editing}
       picked={pickedCategoryId}
       actions={usePlans.getState()}
-      emptyText={{ view: '今天還沒有計劃，點「編輯」新增。', edit: '在下面選一個類，再輸入今天要做的事。' }}
+      emptyText={{ view: '今天還沒有計劃，點「編輯」新增。', edit: '在上面選一個類，再輸入今天要做的事。' }}
       placeholders={{ item: '今天要做的事', category: '新類名稱，例如：日語' }}
     />
   );
@@ -63,7 +63,7 @@ function Upcoming() {
       editing={editing}
       picked={pickedCategoryId}
       actions={useUpcoming.getState()}
-      emptyText={{ view: '近日還沒有安排，點「編輯」新增。', edit: '在下面選一個類（或新建一個），再輸入事項。' }}
+      emptyText={{ view: '近日還沒有安排，點「編輯」新增。', edit: '在上面選一個類（或新建一個），再輸入事項。' }}
       placeholders={{ item: '近日要做的事', category: '新類名稱，例如：旅行' }}
       GroupName={UpcomingGroupName}
       bullets
