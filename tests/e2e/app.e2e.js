@@ -137,6 +137,11 @@ test('units can be added and removed by hand to fix the day', async (t) => {
   await submit(app, '#today-detail .add-unit-form');
   await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'manual unit' });
   assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '英語', count: 1, tasks: [{ name: '（未指定任務）', count: '×1' }] }]);
+  assert.equal(
+    await app.evaluate(`!!(document.querySelector('#today-detail .add-unit-form').compareDocumentPosition(document.querySelector('#today-detail .cat-block')) & Node.DOCUMENT_POSITION_FOLLOWING)`),
+    true,
+    'the add form sits above the units, so adding never needs a scroll to the bottom',
+  );
 
   await app.click('#today-detail .task-row [data-action=add]');
   await app.waitFor(async () => (await app.text('#today-total')) === '2 個單位', { what: '+ adds one' });

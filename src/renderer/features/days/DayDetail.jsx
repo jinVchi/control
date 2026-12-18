@@ -1,5 +1,6 @@
 // One day's units: a block per category with what was done inside, each with −/+ to fix the
-// record, and a form to add a unit by hand. Today and history share it.
+// record, and a form at the top (so adding never needs a scroll) to add a unit by hand. Today and
+// history share it.
 import { useDays } from './daysStore';
 import { AddUnitForm } from './AddUnitForm';
 
@@ -15,12 +16,12 @@ export function DayDetail({ day, id }) {
   if (!day) return <div id={id} />;
   return (
     <div id={id}>
+      <AddUnitForm date={day.date} />
       {day.byCategory.length ? (
         day.byCategory.map((cat) => <CategoryBlock key={cat.categoryId} date={day.date} cat={cat} />)
       ) : (
         <p className="muted small">這天還沒有單位。</p>
       )}
-      <AddUnitForm date={day.date} />
     </div>
   );
 }
