@@ -75,12 +75,12 @@ test('history lists each day with its unit count, newest first', () => {
   ]);
 });
 
-test('units started between midnight and 2 AM count toward the previous day', () => {
+test('units started between midnight and 3 AM count toward the previous day', () => {
   const store = createStore(':memory:');
   const c = store.addCategory('技術');
   store.recordUnit({ categoryId: c.id, ...unitAt(21, 0, 0) });
-  store.recordUnit({ categoryId: c.id, ...unitAt(21, 1, 59) });
-  store.recordUnit({ categoryId: c.id, ...unitAt(21, 2, 0) });
+  store.recordUnit({ categoryId: c.id, ...unitAt(21, 2, 59) });
+  store.recordUnit({ categoryId: c.id, ...unitAt(21, 3, 0) });
 
   assert.equal(store.getDay('2026-11-20').totalUnits, 2);
   assert.equal(store.getDay('2026-11-21').totalUnits, 1);

@@ -1,6 +1,6 @@
 // 今日計劃: what the user means to do today, one list per category (類, the categories units are
 // counted under). The main process keeps the lists per day and always answers with today's, so
-// they start empty again at 2 AM. A checked-off plan counts as a unit of its category and task, so
+// they start empty again at 3 AM. A checked-off plan counts as a unit of its category and task, so
 // checking and deleting also reload the day records and the catalog (the task may be new). The 今天
 // page shows the open ones as hollow squares: units still to be done.
 import { api, attempt } from '../../shared/api';

@@ -7,7 +7,7 @@ import { useTimer } from './features/timer/timerStore';
 import { usePrecepts } from './features/precepts/preceptsStore';
 import { usePlans } from './features/plans/plansStore';
 
-// Pushed by the main process: the timer every second, a finished unit, and a new day at 2 AM.
+// Pushed by the main process: the timer every second, a finished unit, and a new day at 3 AM.
 api.onTick((timer) => useTimer.getState().apply(timer));
 const refreshToday = () => Promise.all([refreshDays(), usePlans.getState().refresh()]);
 api.onUnitCompleted(refreshToday); // the plan it was timed for is now done

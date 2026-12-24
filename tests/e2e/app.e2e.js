@@ -311,9 +311,9 @@ test('renaming and deleting a category updates the pickers but keeps the day rec
   t.diagnostic(`screenshot: ${await app.screenshot('manage')}`);
 });
 
-test('the Today view moves to the new day at 2 AM by itself', async (t) => {
-  // App clock starts 3 seconds before 2 AM; the unit added now belongs to the day before.
-  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T01:59:57' } });
+test('the Today view moves to the new day at 3 AM by itself', async (t) => {
+  // App clock starts 3 seconds before 3 AM; the unit added now belongs to the day before.
+  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T02:59:57' } });
   t.after(() => app.close());
 
   await app.evaluate(`(async () => {
@@ -322,7 +322,7 @@ test('the Today view moves to the new day at 2 AM by itself', async (t) => {
   })()`);
   await addCategoryInManage(app, '日語'); // refreshes the Today view
   await openTab(app, 'today');
-  assert.equal(await app.text('#today-total'), '1 個單位', 'before 2 AM the unit counts as today');
+  assert.equal(await app.text('#today-total'), '1 個單位', 'before 3 AM the unit counts as today');
 
   await app.waitFor(async () => (await app.text('#today-total')) === '0 個單位', { timeout: 8000, what: 'Today view to roll over' });
   assert.equal(await app.evaluate(`api.today()`), '2026-11-21');
@@ -607,13 +607,13 @@ test('plans: dragging one by its grip reorders its category\'s list, and the ord
   assert.deepEqual(await saved(), ['單字', '五十音', '聽力']);
 });
 
-test('plans: today\'s lists start empty when a new day begins at 2 AM', async (t) => {
-  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T01:59:57' } });
+test('plans: today\'s lists start empty when a new day begins at 3 AM', async (t) => {
+  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T02:59:57' } });
   t.after(() => app.close());
 
   await app.evaluate(`api.addCategory('日語').then((c) => api.addPlan(c.id, '熬夜趕工'))`);
   await openTodayPlans(app);
-  await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow('日語', '熬夜趕工'))})`), { what: 'plan listed before 2 AM' });
+  await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(planRow('日語', '熬夜趕工'))})`), { what: 'plan listed before 3 AM' });
 
   await app.waitFor(() => app.evaluate(`!document.querySelector('#view-plans .plan-row')`), { timeout: 8000, what: 'plan list to roll over' });
   assert.equal(await app.evaluate(`api.today()`), '2026-11-21');
@@ -710,8 +710,8 @@ test('近日: a category can be renamed or deleted (with its items) in edit mode
   ]);
 });
 
-test('近日: the list stays when a new day begins at 2 AM', async (t) => {
-  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T01:59:57' } });
+test('近日: the list stays when a new day begins at 3 AM', async (t) => {
+  const app = await launchApp({ env: { FOCUS_FAKE_NOW: '2026-11-21T02:59:57' } });
   t.after(() => app.close());
 
   await app.evaluate(`api.addUpcomingCategory('旅行').then((c) => api.addUpcomingItem(c.id, '訂機票'))`);

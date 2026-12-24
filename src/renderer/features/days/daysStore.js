@@ -1,4 +1,4 @@
-// Day records: today (days start at 2 AM, so the main process says which day it is) and the
+// Day records: today (days start at 3 AM, so the main process says which day it is) and the
 // day picked on the history tab, with that day's plans (計劃).
 import { create } from 'zustand';
 import { api, attempt } from '../../shared/api';

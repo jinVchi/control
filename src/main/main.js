@@ -59,7 +59,7 @@ function tick() {
     win?.webContents.send('unit:completed', { label: workLabel(work) });
     showCompletionPopup(workLabel(work), UNIT_MINUTES);
   }
-  // Days start at 2 AM; tell the page when one begins so "today" moves on by itself.
+  // Days start at 3 AM; tell the page when one begins so "today" moves on by itself.
   const day = today();
   if (lastToday !== null && day !== lastToday) win?.webContents.send('day:changed', day);
   lastToday = day;
