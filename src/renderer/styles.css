@@ -68,6 +68,10 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .clock.dim { color: var(--line); }
 .focus-task { font-weight: 600; color: var(--accent); margin: 0; overflow-wrap: anywhere; }
 #timer-idle .focus-task { margin: 16px 0; }
+/* 開始計時 sits at the card's bottom, level with the start card's two buttons and as large as one of them. */
+#timer-idle { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.idle-main { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+#start-btn { width: calc(50% - 4px); }
 .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 0 auto 16px; max-width: 280px; }
 .bar-fill { height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
 
@@ -91,7 +95,7 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .text-input { width: 100%; }
 .field-label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 8px; }
 .start-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 16px; }
-.start-actions .btn { padding: 10px 4px; font-size: 15px; }
+.start-actions .btn, #start-btn { padding: 10px 4px; font-size: 15px; }
 .inline-form { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
 .inline-form .text-input, .inline-form input { flex: 1; }
 .inline-form select { flex: none; width: auto; }

@@ -17,15 +17,17 @@ export function TimerCard({ focus }) {
   return (
     <div className="card timer-card">
       <div id="timer-idle" hidden={timer.running}>
-        {focus ? (
-          <p className="focus-task" id="focus-task">
-            當前選定任務：{fmtFocus(focus)}
-          </p>
-        ) : (
-          <p className="muted">選一個類，或點選下方的空心方塊</p>
-        )}
-        <div className="clock dim" id="idle-clock">
-          {fmtClock(total)}
+        <div className="idle-main">
+          {focus ? (
+            <p className="focus-task" id="focus-task">
+              當前選定任務：{fmtFocus(focus)}
+            </p>
+          ) : (
+            <p className="muted">選一個類，或點選下方的空心方塊</p>
+          )}
+          <div className="clock dim" id="idle-clock">
+            {fmtClock(total)}
+          </div>
         </div>
         <button className="btn" id="start-btn" disabled={!focus} onClick={() => start(focus)}>
           <PlayIcon />

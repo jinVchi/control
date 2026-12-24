@@ -100,6 +100,19 @@ test('a unit lasts 35 minutes', async (t) => {
   assert.equal(await app.text('#idle-clock'), '35:00');
 });
 
+test('開始計時 is as large as the start card\'s buttons and level with them', async (t) => {
+  const app = await launchApp();
+  t.after(() => app.close());
+
+  const box = (id) => app.evaluate(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return [r.top, r.width, r.height].map(Math.round); })()`);
+  for (const names of [[], ['日語', '技術', 'Code', '英語', '讀書', '衛生', '辦事', '內省', '運動']]) { // one row of chips, then more
+    for (const name of names) await createCategoryFromChips(app, name);
+    assert.deepEqual(await box('start-btn'), await box('add-plan-btn'));
+    assert.deepEqual(await box('start-btn'), await box('add-done-btn'));
+  }
+  t.diagnostic(`screenshot: ${await app.screenshot('start-buttons')}`);
+});
+
 test('a unit stopped early is not recorded or announced', async (t) => {
   const app = await launchApp({ unitMinutes: UNIT_SECONDS / 60 });
   t.after(() => app.close());
