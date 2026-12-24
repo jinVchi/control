@@ -4,10 +4,10 @@ import { api, attempt } from '../../shared/api';
 import { useCatalog } from '../catalog/catalogStore';
 
 export const useTimer = create((set) => ({
-  timer: { running: false, unitMinutes: 30 },
+  timer: { running: false, unitMinutes: 35 },
   apply: (timer) => set({ timer }),
 
-  // choice = { categoryId, taskName }; a newly typed task is created by the main process.
+  // choice = { categoryId, taskName } or { planId }; a newly typed task is created by the main process.
   async start(choice) {
     const started = await attempt(() => api.startUnit(choice));
     if (!started) return false;

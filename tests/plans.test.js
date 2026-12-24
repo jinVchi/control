@@ -127,8 +127,8 @@ test("checking a plan off adds a unit to its category on the plan's day; uncheck
 
   store.setPlanDone(a.id, true);
   store.setPlanDone(b.id, true);
-  assert.deepEqual(units(store), [['日語', null, 2]]);
-  assert.deepEqual(units(store, '2026-12-06'), [['英語', null, 1]]);
+  assert.deepEqual(units(store), [['日語', '五十音', 1], ['日語', null, 1]]);
+  assert.deepEqual(units(store, '2026-12-06'), [['英語', '背單字', 1]]);
 
   store.setPlanDone(a.id, false);
   assert.deepEqual(units(store), [['日語', null, 1]], 'only the unit the plan added is taken back');
@@ -142,7 +142,7 @@ test('checking a plan that is already checked does not add another unit', () => 
 
   store.setPlanDone(a.id, true);
   store.setPlanDone(a.id, true);
-  assert.deepEqual(units(store), [['日語', null, 1]]);
+  assert.deepEqual(units(store), [['日語', '五十音', 1]]);
 
   store.setPlanDone(a.id, false);
   store.setPlanDone(a.id, false);
@@ -158,7 +158,73 @@ test("deleting a done plan takes its unit back; deleting an open one changes no 
   store.setPlanDone(a.id, true);
 
   store.deletePlan(b.id);
-  assert.deepEqual(units(store), [['日語', null, 2]]);
+  assert.deepEqual(units(store), [['日語', '五十音', 1], ['日語', null, 1]]);
   store.deletePlan(a.id);
+  assert.deepEqual(units(store), [['日語', null, 1]]);
+});
+
+test("a done plan's unit is counted under the task the plan names", () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  const kana = store.addTask(ja.id, '五十音');
+  const known = store.addPlan(DAY, ja.id, '五十音');
+  const typed = store.addPlan(DAY, ja.id, '聽力');
+
+  store.setPlanDone(known.id, true);
+  store.setPlanDone(typed.id, true);
+
+  assert.deepEqual(units(store), [['日語', '五十音', 1], ['日語', '聽力', 1]]);
+  assert.deepEqual(store.listTasks(ja.id).map((t) => t.name), ['五十音', '聽力']);
+  assert.equal(store.listTasks(ja.id)[0].id, kana.id, 'an existing task is reused');
+});
+
+test('a unit can be planned for a category alone, without a task', () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  const plan = store.addPlan(DAY, ja.id, ' ', { taskOptional: true });
+
+  assert.deepEqual(view(store), [['日語', ['']]]);
+  store.setPlanDone(plan.id, true);
+  assert.deepEqual(units(store), [['日語', null, 1]]);
+});
+
+const NINE = { startedAt: new Date(2026, 11, 7, 9, 0), endedAt: new Date(2026, 11, 7, 9, 35) };
+
+test('a timed unit of a plan checks the plan off, and unchecking takes the unit back', () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  const task = store.addTask(ja.id, '五十音');
+  const plan = store.addPlan(DAY, ja.id, '五十音');
+  assert.deepEqual(store.getPlan(plan.id), { id: plan.id, categoryId: ja.id, categoryName: '日語', text: '五十音', done: false });
+
+  store.recordUnit({ categoryId: ja.id, taskId: task.id, planId: plan.id, ...NINE });
+  assert.equal(store.getPlan(plan.id).done, true);
+  assert.deepEqual(units(store), [['日語', '五十音', 1]]);
+
+  store.setPlanDone(plan.id, false);
+  assert.deepEqual(units(store), []);
+});
+
+test('a plan checked off by hand while it is being timed still counts once', () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  const task = store.addTask(ja.id, '五十音');
+  const plan = store.addPlan(DAY, ja.id, '五十音');
+
+  store.setPlanDone(plan.id, true);
+  store.recordUnit({ categoryId: ja.id, taskId: task.id, planId: plan.id, ...NINE });
+
+  assert.deepEqual(units(store), [['日語', '五十音', 1]]);
+});
+
+test('the unit is still recorded when its plan was deleted while being timed', () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  const plan = store.addPlan(DAY, ja.id, '五十音');
+
+  store.deletePlan(plan.id);
+  store.recordUnit({ categoryId: ja.id, taskId: null, planId: plan.id, ...NINE });
+
+  assert.equal(store.getPlan(plan.id), null);
   assert.deepEqual(units(store), [['日語', null, 1]]);
 });

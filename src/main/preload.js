@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   deleteTask: call('tasks:delete'),
   reorderTasks: call('tasks:reorder'), // [id, ...] of one category, in the wanted order
   // choice = { categoryId, taskName? }  (taskName may be new; it is created on the fly)
+  //       or { planId }  (a plan still to be done; finishing the unit checks it off)
   startUnit: call('timer:start'),
   cancelUnit: call('timer:cancel'),
   togglePause: call('timer:toggle-pause'), // pause a counting unit or resume a paused one
@@ -38,6 +39,7 @@ contextBridge.exposeInMainWorld('api', {
   reorderPrecepts: call('precepts:reorder'), // [id, ...] in the wanted order
   listPlans: call('plans:list'), // (date?) that day's (default today) [{ categoryId, name, plans: [{ id, text, done }] }]
   addPlan: call('plans:add'), // (categoryId, text) added to today's list of that category
+  addPlannedUnit: call('plans:add-unit'), // (categoryId, taskName?) like addPlan, but the task may be left empty
   updatePlan: call('plans:update'), // (id, text)
   setPlanDone: call('plans:done'), // (id, done) checked off or not
   deletePlan: call('plans:delete'),

@@ -1,7 +1,8 @@
 // Plans (計劃): things the user means to do on a given day, each under one category (類, the same
 // categories units are counted under). Each day has its own lists. Checking a plan off counts
-// as one unit of its category on its day (units.plan_id points back to the plan); unchecking or
-// deleting it takes that unit back.
+// as one unit of its category on its day (units.plan_id points back to the plan), under the task
+// its text names; unchecking or deleting it takes that unit back. A plan can also be done by timing
+// a unit for it. A plan with an empty text is a planned unit of the category without a task.
 
 function cleanText(text) {
   const clean = String(text ?? '').trim();
@@ -38,11 +39,13 @@ function inTransaction(db, fn) {
   }
 }
 
-function plansStore(db) {
+// taskIdFor(categoryId, name) → the id of that category's task, created if it is new.
+function plansStore(db, { taskIdFor }) {
   return {
     // day: a day key such as 2026-12-07 (see dates.js). The new plan goes last in its category's list for that day.
-    addPlan(day, categoryId, text) {
-      const clean = cleanText(text);
+    // An empty text is refused unless taskOptional.
+    addPlan(day, categoryId, text, { taskOptional = false } = {}) {
+      const clean = taskOptional ? String(text ?? '').trim() : cleanText(text);
       const { lastInsertRowid } = db
         .prepare(
           `INSERT INTO plans (day, category_id, text, position)
@@ -50,6 +53,17 @@ function plansStore(db) {
         )
         .run(day, categoryId, clean, day, categoryId);
       return { id: Number(lastInsertRowid), text: clean };
+    },
+
+    // { id, categoryId, categoryName, text, done }, or null when there is no such plan (any more).
+    getPlan(id) {
+      const row = db
+        .prepare(
+          `SELECT p.id, p.category_id AS categoryId, c.name AS categoryName, p.text, p.done
+           FROM plans p JOIN categories c ON c.id = p.category_id WHERE p.id = ?`,
+        )
+        .get(id);
+      return row ? { ...row, done: Boolean(row.done) } : null;
     },
 
     // The categories that have plans that day, in the user's category order (deleted ones keep
@@ -84,12 +98,16 @@ function plansStore(db) {
     // Checked off (done) or not; a done plan stays in its day's list. Checking adds the plan's
     // unit and unchecking removes it; setting the state it already has changes nothing.
     setPlanDone(id, done) {
-      const plan = db.prepare('SELECT day, category_id AS categoryId, done FROM plans WHERE id = ?').get(id);
+      const plan = db.prepare('SELECT day, category_id AS categoryId, text, done FROM plans WHERE id = ?').get(id);
       if (!plan || Boolean(plan.done) === Boolean(done)) return;
       inTransaction(db, () => {
         db.prepare('UPDATE plans SET done = ? WHERE id = ?').run(done ? 1 : 0, id);
-        if (done) db.prepare('INSERT INTO units (category_id, day, plan_id) VALUES (?, ?, ?)').run(plan.categoryId, plan.day, id);
-        else db.prepare('DELETE FROM units WHERE plan_id = ?').run(id);
+        if (done) {
+          const taskId = plan.text ? taskIdFor(plan.categoryId, plan.text) : null;
+          db.prepare('INSERT INTO units (category_id, task_id, day, plan_id) VALUES (?, ?, ?, ?)').run(plan.categoryId, taskId, plan.day, id);
+        } else {
+          db.prepare('DELETE FROM units WHERE plan_id = ?').run(id);
+        }
       });
     },
 
@@ -103,4 +121,4 @@ function plansStore(db) {
   };
 }
 
-module.exports = { migratePlans, plansStore };
+module.exports = { inTransaction, migratePlans, plansStore };

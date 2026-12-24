@@ -6,6 +6,7 @@
 // may reload other parts of the page); extra(set, get) adds list-specific actions.
 import { create } from 'zustand';
 import { attempt, succeeded } from '../../shared/api';
+import { NO_TASK } from '../../shared/format';
 import { moveItem } from '../../shared/sortable';
 
 export function createCategorizedStore({ calls, noun, afterChange = async () => {}, extra = () => ({}) }) {
@@ -35,7 +36,7 @@ export function createCategorizedStore({ calls, noun, afterChange = async () => 
       await Promise.all([get().refresh(), afterChange()]);
     },
     async remove(item) {
-      if (!window.confirm(`刪除${noun}「${item.text}」？`)) return;
+      if (!window.confirm(`刪除${noun}「${item.text || NO_TASK}」？`)) return;
       await attempt(() => calls.remove(item.id));
       await Promise.all([get().refresh(), afterChange()]);
     },

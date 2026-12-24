@@ -2,7 +2,7 @@
 // day picked on the history tab, with that day's plans (計劃).
 import { create } from 'zustand';
 import { api, attempt } from '../../shared/api';
-import { refreshDays } from '../../shared/refresh';
+import { refreshDays, refreshEverything } from '../../shared/refresh';
 
 export const useDays = create((set, get) => ({
   today: null, // { date, totalUnits, byCategory }
@@ -26,6 +26,8 @@ export const useDays = create((set, get) => ({
   },
 
   // unit = { date, categoryId, taskName? } to add; { date, categoryId, taskId } to remove.
+  // A unit done today on the start card's { categoryId, taskName }; a newly typed task then exists.
+  addUnitToday: (choice) => attempt(async () => api.addUnit({ date: await api.today(), ...choice })).then(refreshEverything),
   addUnit: (unit) => attempt(() => api.addUnit(unit)).then(refreshDays),
   removeUnit: (unit) => attempt(() => api.removeUnit(unit)).then(refreshDays),
 }));

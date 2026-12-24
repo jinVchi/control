@@ -2,8 +2,8 @@
 import { useRef, useState } from 'react';
 import { useCatalog } from '../catalog/catalogStore';
 
-export function CategoryChips({ onSelect }) {
-  const { categories, selectedCategoryId } = useCatalog();
+export function CategoryChips({ selectedId, onSelect }) {
+  const categories = useCatalog((s) => s.categories);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const input = useRef(null);
@@ -24,7 +24,7 @@ export function CategoryChips({ onSelect }) {
     <>
       <div id="category-chips" className="chips">
         {categories.map((c) => (
-          <button key={c.id} className={`chip${c.id === selectedCategoryId ? ' active' : ''}`} data-category={c.name} onClick={() => onSelect(c.id)}>
+          <button key={c.id} className={`chip${c.id === selectedId ? ' active' : ''}`} data-category={c.name} onClick={() => onSelect(c.id)}>
             {c.name}
           </button>
         ))}

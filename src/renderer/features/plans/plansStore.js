@@ -1,9 +1,10 @@
 // 今日計劃: what the user means to do today, one list per category (類, the categories units are
 // counted under). The main process keeps the lists per day and always answers with today's, so
-// they start empty again at 2 AM. A checked-off plan counts as a unit of its category, so checking
-// and deleting also reload the day records.
-import { api } from '../../shared/api';
-import { refreshDays } from '../../shared/refresh';
+// they start empty again at 2 AM. A checked-off plan counts as a unit of its category and task, so
+// checking and deleting also reload the day records and the catalog (the task may be new). The 今天
+// page shows the open ones as hollow squares: units still to be done.
+import { api, attempt } from '../../shared/api';
+import { refreshEverything } from '../../shared/refresh';
 import { useCatalog } from '../catalog/catalogStore';
 import { createCategorizedStore } from './categorizedStore';
 
@@ -18,5 +19,16 @@ export const usePlans = createCategorizedStore({
     remove: api.deletePlan,
     reorder: api.reorderPlans,
   },
-  afterChange: () => refreshDays(), // looked up when called: refresh.js imports this file too
+  afterChange: () => refreshEverything(), // looked up when called: refresh.js imports this file too
+  extra: (set, get) => ({
+    // From the 今天 page: the task may be left empty.
+    async addPlannedUnit(categoryId, taskName) {
+      await attempt(() => api.addPlannedUnit(categoryId, taskName));
+      await get().refresh();
+    },
+    async removePlannedUnit(id) {
+      await attempt(() => api.deletePlan(id));
+      await get().refresh();
+    },
+  }),
 });

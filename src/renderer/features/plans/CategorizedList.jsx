@@ -14,6 +14,7 @@
 // bullets:    dots in front of the items instead of numbers
 import { useEffect, useRef, useState } from 'react';
 import { flash } from '../../shared/flashStore';
+import { NO_TASK } from '../../shared/format';
 import { dragHandle, dropTarget, useIsDragging } from '../../shared/sortable';
 import { useCommit } from '../../shared/useCommit';
 
@@ -72,7 +73,7 @@ function ItemRow({ prefix, item, categoryId, editing, actions }) {
         <div className="plan-line">
           {grip}
           <label className="plan-check">
-            <span className="row-text plan-text">{item.text}</span>
+            <span className="row-text plan-text">{item.text || NO_TASK}</span>
             <input type="checkbox" className="plan-done" checked={item.done} onChange={(e) => actions.setDone(item.id, e.target.checked)} />
           </label>
         </div>

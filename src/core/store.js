@@ -2,7 +2,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { dayKey } = require('./dates');
 const { migrateRewards, rewardsStore } = require('./rewards');
 const { migratePrecepts, preceptsStore } = require('./precepts');
-const { migratePlans, plansStore } = require('./plans');
+const { inTransaction, migratePlans, plansStore } = require('./plans');
 const { migrateUpcoming, upcomingStore } = require('./upcoming');
 
 // node:sqlite returns null-prototype rows; callers get plain objects.
@@ -94,10 +94,21 @@ function createStore(dbPath) {
     db.prepare(`UPDATE ${table} SET name = ? WHERE id = ?`).run(clean, id);
   }
 
+  function addTask(categoryId, name) {
+    return getOrCreate('tasks', 'category_id = ?', [categoryId], name, (clean) =>
+      db
+        .prepare(
+          `INSERT INTO tasks (category_id, name, position)
+           VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks WHERE category_id = ?))`,
+        )
+        .run(categoryId, clean, categoryId),
+    );
+  }
+
   return {
     ...rewardsStore(db),
     ...preceptsStore(db),
-    ...plansStore(db),
+    ...plansStore(db, { taskIdFor: (categoryId, name) => addTask(categoryId, name).id }),
     ...upcomingStore(db),
 
     addCategory(name) {
@@ -125,16 +136,7 @@ function createStore(dbPath) {
       db.prepare('UPDATE categories SET deleted = 1 WHERE id = ?').run(id);
     },
 
-    addTask(categoryId, name) {
-      return getOrCreate('tasks', 'category_id = ?', [categoryId], name, (clean) =>
-        db
-          .prepare(
-            `INSERT INTO tasks (category_id, name, position)
-             VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks WHERE category_id = ?))`,
-          )
-          .run(categoryId, clean, categoryId),
-      );
-    },
+    addTask,
 
     listTasks(categoryId) {
       return plain(db.prepare('SELECT id, name FROM tasks WHERE category_id = ? AND deleted = 0 ORDER BY position, id').all(categoryId));
@@ -154,14 +156,24 @@ function createStore(dbPath) {
       db.prepare('UPDATE tasks SET deleted = 1 WHERE id = ?').run(id);
     },
 
-    recordUnit({ categoryId, taskId = null, startedAt, endedAt }) {
-      db.prepare('INSERT INTO units (category_id, task_id, day, started_at, ended_at) VALUES (?, ?, ?, ?, ?)').run(
-        categoryId,
-        taskId,
-        dayKey(startedAt),
-        startedAt.getTime(),
-        endedAt.getTime(),
-      );
+    // planId: the plan (計劃) this unit was timed for; it is checked off. If it was checked off by
+    // hand meanwhile, this unit replaces the one that added; if it was deleted, the unit stands alone.
+    recordUnit({ categoryId, taskId = null, planId = null, startedAt, endedAt }) {
+      inTransaction(db, () => {
+        const plan = planId === null ? undefined : db.prepare('SELECT id FROM plans WHERE id = ?').get(planId);
+        if (plan) {
+          db.prepare('DELETE FROM units WHERE plan_id = ?').run(plan.id);
+          db.prepare('UPDATE plans SET done = 1 WHERE id = ?').run(plan.id);
+        }
+        db.prepare('INSERT INTO units (category_id, task_id, day, started_at, ended_at, plan_id) VALUES (?, ?, ?, ?, ?, ?)').run(
+          categoryId,
+          taskId,
+          dayKey(startedAt),
+          startedAt.getTime(),
+          endedAt.getTime(),
+          plan?.id ?? null,
+        );
+      });
     },
 
     addManualUnit({ date, categoryId, taskId = null }) {

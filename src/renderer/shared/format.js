@@ -1,6 +1,12 @@
 export const pad = (n) => String(n).padStart(2, '0');
 
-// Milliseconds left → "mm:ss", rounding up so the clock reads 30:00 at the start.
+// Shown where a unit or plan has no task.
+export const NO_TASK = '（未指定任務）';
+
+// What the timer is set to: "類-任務", or just the category when there is no task.
+export const fmtFocus = ({ categoryName, taskName }) => (taskName ? `${categoryName}-${taskName}` : categoryName);
+
+// Milliseconds left → "mm:ss", rounding up so the clock reads 35:00 at the start.
 export function fmtClock(ms) {
   const s = Math.ceil(ms / 1000);
   return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;

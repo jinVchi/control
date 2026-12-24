@@ -9,8 +9,9 @@ import { usePlans } from './features/plans/plansStore';
 
 // Pushed by the main process: the timer every second, a finished unit, and a new day at 2 AM.
 api.onTick((timer) => useTimer.getState().apply(timer));
-api.onUnitCompleted(() => refreshDays());
-api.onDayChanged(() => Promise.all([refreshDays(), usePlans.getState().refresh()])); // today's plans start empty
+const refreshToday = () => Promise.all([refreshDays(), usePlans.getState().refresh()]);
+api.onUnitCompleted(refreshToday); // the plan it was timed for is now done
+api.onDayChanged(refreshToday); // today's plans start empty
 
 createRoot(document.getElementById('root')).render(<App />);
 

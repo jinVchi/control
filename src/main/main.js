@@ -13,7 +13,7 @@ const { HEADLESS } = require('./env');
 const clock = require('./clock');
 
 // FOCUS_UNIT_MINUTES lets you shorten a unit for manual testing (e.g. 0.1 = 6 seconds).
-const UNIT_MINUTES = Number(process.env.FOCUS_UNIT_MINUTES) || 30;
+const UNIT_MINUTES = Number(process.env.FOCUS_UNIT_MINUTES) || 35;
 
 const ICON_ICO = path.join(__dirname, '..', '..', 'assets', 'icon.ico');
 const TRAY_DIR = path.join(__dirname, '..', '..', 'assets', 'tray');
@@ -27,26 +27,35 @@ const today = () => dayKey(new Date(clock.now()));
 let lastToday = null;
 
 // What is being timed: the category (required) and an optional task, with names for display.
+// Also used for units added by hand.
 function resolveWork({ categoryId, taskName }) {
   const category = store.listCategories().find((c) => c.id === categoryId);
   if (!category) throw new Error('請先選擇一個類');
   const task = String(taskName ?? '').trim() ? store.addTask(category.id, taskName) : null;
-  return { categoryId: category.id, categoryName: category.name, taskId: task?.id ?? null, taskName: task?.name ?? null };
+  return { categoryId: category.id, categoryName: category.name, taskId: task?.id ?? null, taskName: task?.name ?? null, planId: null };
+}
+
+// The same for a plan (計劃) that is still to be done; finishing the unit checks it off.
+function resolvePlan(planId) {
+  const plan = store.getPlan(planId);
+  if (!plan || plan.done) throw new Error('這個計劃已完成或已刪除');
+  const task = plan.text ? store.addTask(plan.categoryId, plan.text) : null;
+  return { categoryId: plan.categoryId, categoryName: plan.categoryName, taskId: task?.id ?? null, taskName: task?.name ?? null, planId };
 }
 
 const workLabel = (w) => (w.taskName ? `${w.categoryName} · ${w.taskName}` : w.categoryName);
 
 function timerState() {
   const s = timer.state();
-  return s.running
-    ? { running: true, paused: s.paused, label: workLabel(s.work), remainingMs: s.remainingMs, unitMinutes: UNIT_MINUTES }
-    : { running: false, unitMinutes: UNIT_MINUTES };
+  if (!s.running) return { running: false, unitMinutes: UNIT_MINUTES };
+  const { categoryName, taskName, planId } = s.work;
+  return { running: true, paused: s.paused, label: workLabel(s.work), categoryName, taskName, planId, remainingMs: s.remainingMs, unitMinutes: UNIT_MINUTES };
 }
 
 function tick() {
   if (timer.isDue()) {
     const { work, startedAt, endedAt } = timer.finish();
-    store.recordUnit({ categoryId: work.categoryId, taskId: work.taskId, startedAt, endedAt });
+    store.recordUnit({ categoryId: work.categoryId, taskId: work.taskId, planId: work.planId, startedAt, endedAt });
     win?.webContents.send('unit:completed', { label: workLabel(work) });
     showCompletionPopup(workLabel(work), UNIT_MINUTES);
   }
@@ -93,7 +102,7 @@ function registerIpc() {
   ipcMain.handle('tasks:reorder', (_e, ids) => store.reorderTasks(ids));
   ipcMain.handle('timer:start', (_e, choice) => {
     if (timer.state().running) throw new Error('已有作業在計時');
-    timer.start(resolveWork(choice));
+    timer.start(choice.planId ? resolvePlan(choice.planId) : resolveWork(choice));
     return timerState();
   });
   ipcMain.handle('timer:cancel', () => {
@@ -125,6 +134,7 @@ function registerIpc() {
   ipcMain.handle('precepts:reorder', (_e, ids) => store.reorderPrecepts(ids));
   ipcMain.handle('plans:list', (_e, date) => store.listPlans(date ?? today()));
   ipcMain.handle('plans:add', (_e, categoryId, text) => store.addPlan(today(), categoryId, text));
+  ipcMain.handle('plans:add-unit', (_e, categoryId, taskName) => store.addPlan(today(), categoryId, taskName, { taskOptional: true }));
   ipcMain.handle('plans:update', (_e, id, text) => store.updatePlan(id, text));
   ipcMain.handle('plans:done', (_e, id, done) => store.setPlanDone(id, done));
   ipcMain.handle('plans:delete', (_e, id) => store.deletePlan(id));

@@ -1,8 +1,10 @@
+// The countdown, and above it the task it is for: the one being timed, or the one picked to be next.
 import { useEffect } from 'react';
-import { fmtClock } from '../../shared/format';
+import { fmtClock, fmtFocus } from '../../shared/format';
 import { useTimer } from './timerStore';
 
-export function TimerCard() {
+// focus: what is picked on the page ({ categoryName, taskName }) or null.
+export function TimerCard({ focus }) {
   const timer = useTimer((s) => s.timer);
   const { togglePause, cancel } = useTimer.getState();
   const total = timer.unitMinutes * 60 * 1000;
@@ -14,7 +16,13 @@ export function TimerCard() {
   return (
     <div className="card timer-card">
       <div id="timer-idle" hidden={timer.running}>
-        <p className="muted">選一個類，開始一個單位</p>
+        {focus ? (
+          <p className="focus-task" id="focus-task">
+            當前選定任務：{fmtFocus(focus)}
+          </p>
+        ) : (
+          <p className="muted">選一個類，或點選下方的空心方塊</p>
+        )}
         <div className="clock dim" id="idle-clock">
           {fmtClock(total)}
         </div>
@@ -22,8 +30,8 @@ export function TimerCard() {
       <div id="timer-running" className={timer.paused ? 'paused' : undefined} hidden={!timer.running}>
         {timer.running && (
           <>
-            <p className="running-task" id="running-task">
-              {timer.label}
+            <p className="focus-task" id="running-task">
+              當前選定任務：{fmtFocus(timer)}
             </p>
             <div className="clock" id="clock">
               {fmtClock(timer.remainingMs)}

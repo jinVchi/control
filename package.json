@@ -1,7 +1,7 @@
 {
   "name": "focus-units",
   "version": "0.1.0",
-  "description": "30-minute focus units tracker",
+  "description": "35-minute focus units tracker",
   "main": "src/main/main.js",
   "scripts": {
     "build": "vite build",

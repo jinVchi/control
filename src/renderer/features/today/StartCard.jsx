@@ -1,19 +1,23 @@
-// Pick a category (required) and optionally a task, then start a unit.
-import { useState } from 'react';
-import { useCatalog } from '../catalog/catalogStore';
+// Pick a category (required) and optionally a task, then plan a unit of it, time one, or record one
+// as done. With a hollow square picked instead (see focusStore), 開始計時 and 添加完成 act on that plan.
+import { useDays } from '../days/daysStore';
 import { TaskOptions } from '../catalog/TaskOptions';
+import { usePlans } from '../plans/plansStore';
 import { useTimer } from '../timer/timerStore';
 import { CategoryChips } from './CategoryChips';
+import { useFocusPick } from './focusStore';
 
-export function StartCard() {
-  const selectedCategoryId = useCatalog((s) => s.selectedCategoryId);
+export function StartCard({ focus }) {
   const running = useTimer((s) => s.timer.running);
-  const [taskName, setTaskName] = useState('');
+  const taskName = useFocusPick((s) => s.taskName);
+  const { pickCategory, typeTask } = useFocusPick.getState();
+  const plan = focus?.planId ?? null;
+  const categoryId = plan === null ? (focus?.categoryId ?? null) : null;
 
-  const select = (id) => {
-    if (id !== selectedCategoryId) setTaskName('');
-    useCatalog.getState().select(id);
-  };
+  const addPlan = () => usePlans.getState().addPlannedUnit(categoryId, focus.taskName);
+  const start = () => useTimer.getState().start(plan === null ? { categoryId, taskName: focus.taskName } : { planId: plan });
+  const addDone = () =>
+    plan === null ? useDays.getState().addUnitToday({ categoryId, taskName: focus.taskName }) : usePlans.getState().setDone(plan, true);
 
   return (
     <div className="card">
@@ -21,7 +25,7 @@ export function StartCard() {
       <div className="field-label">
         類 <span className="muted small">（必選）</span>
       </div>
-      <CategoryChips onSelect={select} />
+      <CategoryChips selectedId={categoryId} onSelect={pickCategory} />
 
       <label className="field-label" htmlFor="task-input">
         任務 <span className="muted small">（可選，選擇或輸入新任務）</span>
@@ -35,18 +39,21 @@ export function StartCard() {
         maxLength={60}
         autoComplete="off"
         value={taskName}
-        onChange={(e) => setTaskName(e.target.value)}
+        onChange={(e) => typeTask(e.target.value)}
       />
-      <TaskOptions id="task-options" categoryId={selectedCategoryId} />
+      <TaskOptions id="task-options" categoryId={categoryId} />
 
-      <button
-        className="btn wide-btn"
-        id="start-btn"
-        disabled={running || !selectedCategoryId}
-        onClick={() => useTimer.getState().start({ categoryId: selectedCategoryId, taskName })}
-      >
-        開始
-      </button>
+      <div className="start-actions">
+        <button className="btn" id="add-plan-btn" disabled={!categoryId} onClick={addPlan}>
+          添加計劃
+        </button>
+        <button className="btn" id="start-btn" disabled={running || !focus} onClick={start}>
+          開始計時
+        </button>
+        <button className="btn" id="add-done-btn" disabled={!focus || (running && plan !== null)} onClick={addDone}>
+          添加完成
+        </button>
+      </div>
     </div>
   );
 }
