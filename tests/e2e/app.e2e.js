@@ -100,15 +100,25 @@ test('a unit lasts 35 minutes', async (t) => {
   assert.equal(await app.text('#idle-clock'), '35:00');
 });
 
-test('開始計時 is as large as the start card\'s buttons and level with them', async (t) => {
+test('開始計時 is level with the start card\'s buttons, as tall as they are and as wide as the clock', async (t) => {
   const app = await launchApp();
   t.after(() => app.close());
 
-  const box = (id) => app.evaluate(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return [r.top, r.width, r.height].map(Math.round); })()`);
+  const row = (id) => app.evaluate(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return [r.top, r.height].map(Math.round); })()`);
+  // the left and right edges of an element's text (the clock's own box is wider than its digits)
+  const edges = (id, what) => app.evaluate(`(() => {
+    const el = document.getElementById('${id}');
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = (${q(what)} === 'text' ? range : el).getBoundingClientRect();
+    return [r.left, r.right];
+  })()`);
   for (const names of [[], ['日語', '技術', 'Code', '英語', '讀書', '衛生', '辦事', '內省', '運動']]) { // one row of chips, then more
     for (const name of names) await createCategoryFromChips(app, name);
-    assert.deepEqual(await box('start-btn'), await box('add-plan-btn'));
-    assert.deepEqual(await box('start-btn'), await box('add-done-btn'));
+    assert.deepEqual(await row('start-btn'), await row('add-plan-btn'));
+    assert.deepEqual(await row('start-btn'), await row('add-done-btn'));
+    const [button, clock] = [await edges('start-btn', 'box'), await edges('idle-clock', 'text')];
+    assert.ok(button.every((x, i) => Math.abs(x - clock[i]) <= 2), `button ${button} spans the clock ${clock}`);
   }
   t.diagnostic(`screenshot: ${await app.screenshot('start-buttons')}`);
 });

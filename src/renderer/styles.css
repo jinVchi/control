@@ -68,10 +68,10 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .clock.dim { color: var(--line); }
 .focus-task { font-weight: 600; color: var(--accent); margin: 0; overflow-wrap: anywhere; }
 #timer-idle .focus-task { margin: 16px 0; }
-/* 開始計時 sits at the card's bottom, level with the start card's two buttons and as large as one of them. */
+/* 開始計時 sits at the card's bottom, level with the start card's two buttons and as tall; it is as wide as the clock's digits. */
 #timer-idle { flex: 1; display: flex; flex-direction: column; align-items: center; }
 .idle-main { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-#start-btn { width: calc(50% - 4px); }
+#start-btn { width: 156px; }
 .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 0 auto 16px; max-width: 280px; }
 .bar-fill { height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
 
