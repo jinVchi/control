@@ -1,12 +1,13 @@
 // The countdown, and above it the task it is for: the one being timed, or the one picked to be next.
 import { useEffect } from 'react';
 import { fmtClock, fmtFocus } from '../../shared/format';
+import { PlayIcon } from '../../shared/icons';
 import { useTimer } from './timerStore';
 
-// focus: what is picked on the page ({ categoryName, taskName }) or null.
+// focus: what is picked on the page ({ categoryId, categoryName, taskName, planId }) or null.
 export function TimerCard({ focus }) {
   const timer = useTimer((s) => s.timer);
-  const { togglePause, cancel } = useTimer.getState();
+  const { start, togglePause, cancel } = useTimer.getState();
   const total = timer.unitMinutes * 60 * 1000;
 
   useEffect(() => {
@@ -26,6 +27,10 @@ export function TimerCard({ focus }) {
         <div className="clock dim" id="idle-clock">
           {fmtClock(total)}
         </div>
+        <button className="btn" id="start-btn" disabled={!focus} onClick={() => start(focus)}>
+          <PlayIcon />
+          開始計時
+        </button>
       </div>
       <div id="timer-running" className={timer.paused ? 'paused' : undefined} hidden={!timer.running}>
         {timer.running && (

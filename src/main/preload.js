@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld('api', {
   togglePause: call('timer:toggle-pause'), // pause a counting unit or resume a paused one
   timerState: call('timer:state'),
   addUnit: call('units:add'), // { date, categoryId, taskName? }
-  removeUnit: call('units:remove'), // { date, categoryId, taskId }
+  deleteUnit: call('units:delete'), // (id); a done plan goes with its unit
   today: call('days:today'),
   listDays: call('days:list'),
   getDay: call('days:get'),

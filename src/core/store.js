@@ -180,36 +180,35 @@ function createStore(dbPath) {
       db.prepare('INSERT INTO units (category_id, task_id, day) VALUES (?, ?, ?)').run(categoryId, taskId, date);
     },
 
-    // Removes one unit (the most recently added) matching day + category + task. Returns whether one was removed.
-    removeUnit({ date, categoryId, taskId = null }) {
-      const { changes } = db
-        .prepare(
-          `DELETE FROM units WHERE id = (
-             SELECT id FROM units WHERE day = ? AND category_id = ? AND task_id IS ? ORDER BY id DESC LIMIT 1)`,
-        )
-        .run(date, categoryId, taskId);
-      return changes > 0;
+    // A done plan (計劃) and its unit are the same thing to the user, so the plan goes with it.
+    deleteUnit(id) {
+      const unit = db.prepare('SELECT plan_id AS planId FROM units WHERE id = ?').get(id);
+      if (!unit) return;
+      inTransaction(db, () => {
+        db.prepare('DELETE FROM units WHERE id = ?').run(id);
+        if (unit.planId !== null) db.prepare('DELETE FROM plans WHERE id = ?').run(unit.planId);
+      });
     },
 
-    // Per category in the user's order, with a breakdown by task; units without a task come last.
+    // Per category in the user's order, with each task's units (ids, oldest first); units without a task come last.
     getDay(date) {
       const rows = db
         .prepare(
-          `SELECT c.id AS categoryId, c.name AS categoryName, t.id AS taskId, t.name AS taskName, COUNT(*) AS units
+          `SELECT c.id AS categoryId, c.name AS categoryName, t.id AS taskId, t.name AS taskName, u.id AS unitId
            FROM units u
            JOIN categories c ON c.id = u.category_id
            LEFT JOIN tasks t ON t.id = u.task_id
            WHERE u.day = ?
-           GROUP BY c.id, t.id
-           ORDER BY c.position, c.id, (t.id IS NULL), t.position, t.id`,
+           ORDER BY c.position, c.id, (t.id IS NULL), t.position, t.id, u.id`,
         )
         .all(date);
       const byId = new Map();
       for (const r of rows) {
         if (!byId.has(r.categoryId)) byId.set(r.categoryId, { categoryId: r.categoryId, name: r.categoryName, units: 0, tasks: [] });
         const cat = byId.get(r.categoryId);
-        cat.units += r.units;
-        cat.tasks.push({ taskId: r.taskId, name: r.taskName, units: r.units });
+        cat.units += 1;
+        if (cat.tasks.at(-1)?.taskId !== r.taskId) cat.tasks.push({ taskId: r.taskId, name: r.taskName, unitIds: [] });
+        cat.tasks.at(-1).unitIds.push(r.unitId);
       }
       const byCategory = [...byId.values()];
       return { date, totalUnits: byCategory.reduce((n, c) => n + c.units, 0), byCategory };

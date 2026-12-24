@@ -30,8 +30,8 @@ export const useFocusPick = create((set, get) => ({
     set({ categoryId, taskName: categoryId === get().categoryId ? get().taskName : '', planId: null });
   },
   typeTask: (taskName) => set({ taskName, planId: null }),
-  // Picking the picked plan again lets go of it.
-  pickPlan: (planId) => set({ categoryId: null, taskName: '', planId: planId === get().planId ? null : planId }),
+  // null lets go of the picked plan and leaves the start card's pick alone.
+  pickPlan: (planId) => set(planId === null ? { planId } : { categoryId: null, taskName: '', planId }),
 }));
 
 // { categoryId, categoryName, taskName, planId } or null. A pick that no longer exists (a deleted

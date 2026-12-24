@@ -78,6 +78,10 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 .btn:not(:disabled):not(.ghost):hover { background: var(--btn-hover); }
 .btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn.small { padding: 4px 12px; font-size: 13px; }
+.btn.danger { background: transparent; color: #ef4444; border-color: #ef4444; }
+.btn.danger:not(:disabled):hover { background: rgb(239 68 68 / 0.15); }
+.btn:has(.icon) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.icon { width: 16px; height: 16px; flex: none; }
 .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
 
 .text-input, select {
@@ -86,7 +90,7 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 }
 .text-input { width: 100%; }
 .field-label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 8px; }
-.start-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.start-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 16px; }
 .start-actions .btn { padding: 10px 4px; font-size: 15px; }
 .inline-form { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
 .inline-form .text-input, .inline-form input { flex: 1; }
@@ -122,26 +126,21 @@ h3 { font-size: 13px; color: var(--muted); margin: 18px 0 8px; font-weight: 600;
 
 /* Day view: one block per category, tasks inside */
 .cat-block { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.cat-row { display: grid; grid-template-columns: 140px 1fr auto; align-items: center; gap: 12px; }
+.cat-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
 .cat-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat-count { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
-.dots { display: flex; flex-wrap: wrap; gap: 4px; }
-.dot { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); }
-/* A planned unit: a hollow square to click. The invisible edge makes it easier to hit. */
-.dot.hollow { position: relative; width: 14px; height: 14px; padding: 0; border: 2px solid var(--accent); background: transparent; cursor: pointer; }
-.dot.hollow::before { content: ''; position: absolute; inset: -6px; }
-.dot.hollow:disabled { cursor: default; }
-.dot.hollow:not(:disabled):hover, .dot.hollow.selected { box-shadow: 0 0 0 3px var(--accent-soft); }
-.dot.hollow.selected { outline: 2px solid var(--accent); outline-offset: 3px; }
-.task-row .dots { gap: 10px; padding: 4px 6px; }
-.task-row { display: grid; grid-template-columns: minmax(0, max-content) minmax(60px, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 3px 0 3px 16px; font-size: 14px; }
+/* A unit is a square to click: filled when done, hollow when planned, half filled while it is timed.
+   The invisible edge makes it easier to hit. */
+.dots { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 6px; }
+.dot { position: relative; width: 14px; height: 14px; padding: 0; border: 2px solid var(--accent); border-radius: 3px; background: var(--accent); cursor: pointer; }
+.dot::before { content: ''; position: absolute; inset: -6px; }
+.dot.hollow { background: transparent; }
+.dot.timing { background: linear-gradient(to top, var(--accent) 50%, transparent 50%); cursor: default; }
+.dot:not(:disabled):hover, .dot.selected { box-shadow: 0 0 0 3px var(--accent-soft); }
+.dot.selected { outline: 2px solid var(--accent); outline-offset: 3px; }
+.square-actions { display: flex; gap: 8px; }
+.task-row { min-height: 36px; display: grid; grid-template-columns: minmax(0, max-content) minmax(60px, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0 3px 16px; font-size: 14px; }
 .task-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.icon-btn {
-  width: 26px; height: 26px; border-radius: 6px; cursor: pointer; font: inherit; line-height: 1;
-  border: 1px solid var(--line); background: transparent; color: var(--text);
-}
-.icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.icon-btn:not(:disabled):hover { border-color: var(--accent); color: var(--accent); }
 .add-unit-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 14px; }
 .add-unit-form .add-task { flex: 1; min-width: 140px; width: auto; }
 

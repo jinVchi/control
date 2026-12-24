@@ -115,7 +115,7 @@ function registerIpc() {
     const work = resolveWork(choice);
     store.addManualUnit({ date, categoryId: work.categoryId, taskId: work.taskId });
   });
-  ipcMain.handle('units:remove', (_e, unit) => store.removeUnit(unit));
+  ipcMain.handle('units:delete', (_e, id) => store.deleteUnit(id));
   ipcMain.handle('days:today', () => today());
   ipcMain.handle('days:list', () => store.listDays());
   ipcMain.handle('days:get', (_e, date) => store.getDay(date));

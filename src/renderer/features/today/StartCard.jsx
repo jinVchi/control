@@ -1,23 +1,20 @@
-// Pick a category (required) and optionally a task, then plan a unit of it, time one, or record one
-// as done. With a hollow square picked instead (see focusStore), 開始計時 and 添加完成 act on that plan.
+// Pick a category (required) and optionally a task, then plan a unit of it or record one as done
+// (開始計時, under the clock, times one). Nothing is picked here while a hollow square is (see focusStore).
+import { CheckCircleIcon, PlusCircleIcon } from '../../shared/icons';
 import { useDays } from '../days/daysStore';
 import { TaskOptions } from '../catalog/TaskOptions';
 import { usePlans } from '../plans/plansStore';
-import { useTimer } from '../timer/timerStore';
 import { CategoryChips } from './CategoryChips';
-import { useFocusPick } from './focusStore';
+import { useFocus, useFocusPick } from './focusStore';
 
-export function StartCard({ focus }) {
-  const running = useTimer((s) => s.timer.running);
+export function StartCard() {
+  const focus = useFocus();
   const taskName = useFocusPick((s) => s.taskName);
   const { pickCategory, typeTask } = useFocusPick.getState();
-  const plan = focus?.planId ?? null;
-  const categoryId = plan === null ? (focus?.categoryId ?? null) : null;
+  const categoryId = focus && focus.planId === null ? focus.categoryId : null;
 
   const addPlan = () => usePlans.getState().addPlannedUnit(categoryId, focus.taskName);
-  const start = () => useTimer.getState().start(plan === null ? { categoryId, taskName: focus.taskName } : { planId: plan });
-  const addDone = () =>
-    plan === null ? useDays.getState().addUnitToday({ categoryId, taskName: focus.taskName }) : usePlans.getState().setDone(plan, true);
+  const addDone = () => useDays.getState().addUnitToday({ categoryId, taskName: focus.taskName });
 
   return (
     <div className="card">
@@ -45,12 +42,11 @@ export function StartCard({ focus }) {
 
       <div className="start-actions">
         <button className="btn" id="add-plan-btn" disabled={!categoryId} onClick={addPlan}>
+          <PlusCircleIcon />
           添加計劃
         </button>
-        <button className="btn" id="start-btn" disabled={running || !focus} onClick={start}>
-          開始計時
-        </button>
-        <button className="btn" id="add-done-btn" disabled={!focus || (running && plan !== null)} onClick={addDone}>
+        <button className="btn" id="add-done-btn" disabled={!categoryId} onClick={addDone}>
+          <CheckCircleIcon />
           添加完成
         </button>
       </div>

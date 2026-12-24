@@ -16,23 +16,26 @@ export function TodayView() {
   const categories = useCatalog((s) => s.categories);
   const timer = useTimer((s) => s.timer);
   const focus = useFocus();
-  // While a unit runs, its own square is the marked one and the pick cannot change.
-  const pending = {
-    selectedId: (timer.running ? timer.planId : focus?.planId) ?? null,
-    locked: timer.running,
-    onSelect: useFocusPick.getState().pickPlan,
-    onRemove: usePlans.getState().removePlannedUnit,
+  // The plan being timed cannot be selected; the others can, to change them or to be next.
+  const timingId = timer.running ? timer.planId : null;
+  const pickedId = focus?.planId ?? null;
+  const planned = {
+    timingId,
+    selectedId: pickedId === timingId ? null : pickedId,
+    select: useFocusPick.getState().pickPlan,
+    complete: (id) => usePlans.getState().setDone(id, true),
+    remove: usePlans.getState().removePlannedUnit,
   };
   return (
     <div className="today-grid">
       <TimerCard focus={focus} />
-      <StartCard focus={focus} />
+      <StartCard />
       <div className="card wide">
         <div className="day-head">
           <h2>今天的單位</h2>
           <DayTotal id="today-total" day={today ?? empty} />
         </div>
-        <div id="today-detail">{today && <DayUnits date={today.date} byCategory={withPending(today.byCategory, groups, categories)} pending={pending} />}</div>
+        <div id="today-detail">{today && <DayUnits byCategory={withPending(today.byCategory, groups, categories)} planned={planned} />}</div>
       </div>
     </div>
   );

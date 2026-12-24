@@ -35,9 +35,10 @@ test('a day counts units per category, with what was done inside each', () => {
   const english = store.addCategory('英語');
   const aws = store.addTask(tech.id, 'AWS學習');
   const react = store.addTask(tech.id, 'React學習');
+  // in a new database these get the unit ids 1, 2, 3, …
   store.recordUnit({ categoryId: tech.id, taskId: aws.id, ...unitAt(20, 9) });
-  store.recordUnit({ categoryId: tech.id, taskId: aws.id, ...unitAt(20, 10) });
-  store.recordUnit({ categoryId: tech.id, taskId: react.id, ...unitAt(20, 11) });
+  store.recordUnit({ categoryId: tech.id, taskId: react.id, ...unitAt(20, 10) });
+  store.recordUnit({ categoryId: tech.id, taskId: aws.id, ...unitAt(20, 11) });
   store.recordUnit({ categoryId: tech.id, taskId: null, ...unitAt(20, 12) });
   store.recordUnit({ categoryId: english.id, taskId: null, ...unitAt(20, 13) });
   store.recordUnit({ categoryId: english.id, taskId: null, ...unitAt(21, 9) });
@@ -51,12 +52,12 @@ test('a day counts units per category, with what was done inside each', () => {
         name: '技術',
         units: 4,
         tasks: [
-          { taskId: aws.id, name: 'AWS學習', units: 2 },
-          { taskId: react.id, name: 'React學習', units: 1 },
-          { taskId: null, name: null, units: 1 },
+          { taskId: aws.id, name: 'AWS學習', unitIds: [1, 3] },
+          { taskId: react.id, name: 'React學習', unitIds: [2] },
+          { taskId: null, name: null, unitIds: [4] },
         ],
       },
-      { categoryId: english.id, name: '英語', units: 1, tasks: [{ taskId: null, name: null, units: 1 }] },
+      { categoryId: english.id, name: '英語', units: 1, tasks: [{ taskId: null, name: null, unitIds: [5] }] },
     ],
   });
 });
@@ -104,7 +105,7 @@ test('data survives closing and reopening the database file', (t) => {
   second.close();
 });
 
-test('units can be added by hand to any day and removed one at a time', () => {
+test('units can be added by hand to any day, and any one of them deleted', () => {
   const store = createStore(':memory:');
   const tech = store.addCategory('技術');
   const aws = store.addTask(tech.id, 'AWS學習');
@@ -112,23 +113,14 @@ test('units can be added by hand to any day and removed one at a time', () => {
   store.addManualUnit({ date: '2026-11-18', categoryId: tech.id, taskId: aws.id });
   store.addManualUnit({ date: '2026-11-18', categoryId: tech.id, taskId: null });
 
-  assert.equal(store.removeUnit({ date: '2026-11-18', categoryId: tech.id, taskId: aws.id }), true);
+  const tasks = () => store.getDay('2026-11-18').byCategory[0].tasks;
+  const [first, second] = tasks()[0].unitIds;
 
-  assert.deepEqual(store.getDay('2026-11-18').byCategory[0].tasks, [
-    { taskId: aws.id, name: 'AWS學習', units: 1 },
-    { taskId: null, name: null, units: 1 },
-  ]);
-});
+  store.deleteUnit(first);
+  store.deleteUnit(first); // already gone: nothing happens
 
-test('removing only touches the matching task, and does nothing when none is left', () => {
-  const store = createStore(':memory:');
-  const tech = store.addCategory('技術');
-  const aws = store.addTask(tech.id, 'AWS學習');
-  store.recordUnit({ categoryId: tech.id, taskId: aws.id, ...unitAt(20, 9) });
-
-  assert.equal(store.removeUnit({ date: '2026-11-20', categoryId: tech.id, taskId: null }), false);
-  assert.equal(store.removeUnit({ date: '2026-11-19', categoryId: tech.id, taskId: aws.id }), false);
-  assert.equal(store.getDay('2026-11-20').totalUnits, 1);
+  assert.deepEqual(tasks().map((t) => [t.name, t.unitIds.length]), [['AWS學習', 1], [null, 1]]);
+  assert.deepEqual(tasks()[0].unitIds, [second]);
 });
 
 test('names are trimmed and must not be empty', () => {

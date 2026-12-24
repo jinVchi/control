@@ -7,7 +7,7 @@ export const useTimer = create((set) => ({
   timer: { running: false, unitMinutes: 35 },
   apply: (timer) => set({ timer }),
 
-  // choice = { categoryId, taskName } or { planId }; a newly typed task is created by the main process.
+  // choice = { categoryId, taskName, planId }; with a planId that plan is timed, otherwise the task; a newly typed task is created by the main process.
   async start(choice) {
     const started = await attempt(() => api.startUnit(choice));
     if (!started) return false;

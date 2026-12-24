@@ -20,12 +20,12 @@ const submit = (app, selector) => app.evaluate(`document.querySelector(${q(selec
 // The manage list is the last thing redrawn after an edit, so waiting on it means the whole page is up to date.
 const manageHas = (app, name) => app.evaluate(`!!document.querySelector(${q(`.manage-block[data-category=${q(name)}]`)})`);
 const chipNames = (app) => app.evaluate(`[...document.querySelectorAll('#category-chips .chip:not(.add)')].map((c) => c.textContent)`);
-// Day view as plain data: [{ category, count, tasks: [{ name, count }] }]
+// Day view as plain data: [{ category, count, tasks: [{ name, count }] }]; a task's count is its filled squares.
 const dayView = (app, container) =>
   app.evaluate(`[...document.querySelectorAll('${container} .cat-block')].map((b) => ({
     category: b.dataset.category,
     count: Number(b.querySelector('.cat-count').textContent),
-    tasks: [...b.querySelectorAll('.task-row')].map((r) => ({ name: r.querySelector('.task-name').textContent, count: r.querySelector('.count').textContent })),
+    tasks: [...b.querySelectorAll('.task-row')].map((r) => ({ name: r.querySelector('.task-name').textContent, count: r.querySelectorAll('.dot.done').length })),
   }))`);
 
 // Drags one element onto another with the page's own drag-and-drop events, dropping on the
@@ -73,14 +73,14 @@ test('pick a category, type a new task, run a unit: it is counted under the cate
   await app.click('#start-btn');
 
   await app.waitFor(async () => (await app.text('#running-task')) === '當前選定任務：技術-AWS學習', { what: 'timer running' });
-  assert.equal(await app.evaluate(`document.getElementById('start-btn').disabled`), true, 'cannot start a second unit');
+  assert.equal(await app.evaluate(`document.getElementById('start-btn').offsetParent`), null, 'cannot start a second unit');
   t.diagnostic(`screenshot: ${await app.screenshot('running')}`);
 
   await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', {
     timeout: (UNIT_SECONDS + 5) * 1000,
     what: 'unit recorded',
   });
-  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '技術', count: 1, tasks: [{ name: 'AWS學習', count: '×1' }] }]);
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '技術', count: 1, tasks: [{ name: 'AWS學習', count: 1 }] }]);
   assert.equal(app.notifications.length, 1);
   assert.match(app.notifications[0].body, /技術 · AWS學習/);
   assert.deepEqual(
@@ -117,6 +117,14 @@ test('a unit stopped early is not recorded or announced', async (t) => {
   assert.deepEqual(app.notifications, []);
 });
 
+// Selects a square and presses one of the actions its row then offers (complete or delete).
+const squareIn = (container, task, kind) => `${container} .task-row[data-task=${q(task)}] .dot.${kind}`;
+const action = (container, name) => `${container} .square-actions [data-action=${name}]`;
+async function selectSquare(app, container, task, kind) {
+  await app.click(squareIn(container, task, kind));
+  await app.waitFor(() => app.evaluate(`!!document.querySelector(${q(`${container} .square-actions`)})`), { what: 'actions of the selected square' });
+}
+
 test('units can be added and removed by hand to fix the day', async (t) => {
   const app = await launchApp();
   t.after(() => app.close());
@@ -124,7 +132,7 @@ test('units can be added and removed by hand to fix the day', async (t) => {
   await createCategoryFromChips(app, '英語');
   await app.click('#add-done-btn');
   await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: '添加完成 records a unit' });
-  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '英語', count: 1, tasks: [{ name: '（未指定任務）', count: '×1' }] }]);
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '英語', count: 1, tasks: [{ name: '（未指定任務）', count: 1 }] }]);
   assert.equal(await app.evaluate(`!!document.querySelector('#today-detail .add-unit-form')`), false, 'no separate form on the 今天 page');
 
   // a day in the history keeps its own form, above the units
@@ -134,17 +142,16 @@ test('units can be added and removed by hand to fix the day', async (t) => {
   await fill(app, '#history-detail .add-category', englishId);
   await submit(app, '#history-detail .add-unit-form');
   await app.waitFor(async () => (await app.text('#history-total')) === '2 個單位', { what: 'unit added in the history' });
+  await selectSquare(app, '#history-detail', '', 'done');
+  await app.click(action('#history-detail', 'delete'));
+  await app.waitFor(async () => (await app.text('#history-total')) === '1 個單位', { what: 'unit deleted in the history' });
+
   await openTab(app, 'today');
-  await app.click('#today-detail .task-row [data-action=remove]');
-  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'back to one' });
-
-  await app.click('#today-detail .task-row [data-action=add]');
-  await app.waitFor(async () => (await app.text('#today-total')) === '2 個單位', { what: '+ adds one' });
+  assert.equal(await app.evaluate(`!!document.querySelector('#today-detail .square-actions')`), false, 'nothing to press until a square is selected');
+  await selectSquare(app, '#today-detail', '', 'done');
+  assert.equal(await disabled(app, action('#today-detail', 'complete')), true, 'it is done already');
   t.diagnostic(`screenshot: ${await app.screenshot('manual')}`);
-
-  await app.click('#today-detail .task-row [data-action=remove]');
-  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: '− removes one' });
-  await app.click('#today-detail .task-row [data-action=remove]');
+  await app.click(action('#today-detail', 'delete'));
   await app.waitFor(async () => (await app.text('#today-total')) === '0 個單位', { what: 'back to zero' });
   assert.deepEqual(await dayView(app, '#today-detail'), []);
 });
@@ -194,42 +201,58 @@ test('planned units are hollow squares; picking one and picking on the start car
   assert.deepEqual((await hollow(app)).map((h) => h[2]), [false, false]);
   assert.equal(await app.text('#focus-task'), '當前選定任務：運動');
 
+  // selecting a filled square lets go of the hollow one, and the other way round
+  await app.click('#add-done-btn');
+  await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: '運動 done' });
+  await selectSquare(app, '#today-detail', '三體', 'hollow');
+  await app.click(squareIn('#today-detail', '', 'done'));
+  await app.waitFor(() => app.evaluate(`document.querySelector('#today-detail .dot.done').classList.contains('selected')`), { what: 'filled square selected' });
+  assert.deepEqual((await hollow(app)).map((h) => h[2]), [false, false]);
+  await app.click(hollowSquare('三體'));
+  await app.waitFor(async () => (await hollow(app))[0][2], { what: 'hollow square selected' });
+  assert.equal(await app.evaluate(`document.querySelectorAll('#today-detail .dot.selected').length`), 1);
+  await app.click(squareIn('#today-detail', '', 'done'));
+  await app.waitFor(async () => !(await hollow(app))[0][2], { what: 'filled square selected again' });
+  await app.click(action('#today-detail', 'delete'));
+  await app.waitFor(async () => (await app.text('#today-total')) === '0 個單位', { what: '運動 deleted' });
+
   // timing the planned unit fills it in
   await app.click(hollowSquare('三體'));
   await app.waitFor(async () => (await hollow(app))[0][2], { what: 'square picked again' });
   await app.click('#start-btn');
   await app.waitFor(async () => (await app.text('#running-task')) === '當前選定任務：讀書-三體', { what: 'timer running' });
-  assert.deepEqual((await hollow(app))[0], ['讀書', '三體', true], 'still hollow while it is being timed');
-  assert.equal(await disabled(app, hollowSquare('三體')), true, 'the pick is fixed while timing');
+  assert.equal(await disabled(app, `${hollowSquare('三體')}.timing`), true, 'the unit being timed cannot be selected');
   t.diagnostic(`screenshot: ${await app.screenshot('planned-running')}`);
   await app.waitFor(async () => (await hollow(app)).length === 1, { timeout: (UNIT_SECONDS + 5) * 1000, what: 'planned unit done' });
   await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'unit counted' });
   assert.deepEqual(await dayView(app, '#today-detail'), [
-    { category: '讀書', count: 1, tasks: [{ name: '三體', count: '×1' }, { name: '（未指定任務）', count: '' }] },
+    { category: '讀書', count: 1, tasks: [{ name: '三體', count: 1 }, { name: '（未指定任務）', count: 0 }] },
   ]);
   assert.equal(await app.evaluate(`document.getElementById('focus-task')`), null, 'nothing is picked afterwards');
 
-  // − on a row with only planned units removes one
-  await app.click('#today-detail .task-row[data-task=""] [data-action=remove]');
+  await selectSquare(app, '#today-detail', '', 'hollow');
+  await app.click(action('#today-detail', 'delete'));
   await app.waitFor(async () => (await hollow(app)).length === 0, { what: 'planned unit removed' });
   assert.equal(await app.text('#today-total'), '1 個單位');
 });
 
-test('添加完成 on a picked hollow square completes it without timing', async (t) => {
-  const app = await launchApp();
+test('已完成 on a selected hollow square completes it without timing, also while another unit runs', async (t) => {
+  const app = await launchApp({ unitMinutes: 5 });
   t.after(() => app.close());
 
   await createCategoryFromChips(app, '讀書');
   await fill(app, '#task-input', '三體');
   await app.click('#add-plan-btn');
   await app.waitFor(async () => (await hollow(app)).length === 1, { what: 'planned unit' });
-  await app.click(hollowSquare('三體'));
-  await app.waitFor(async () => (await hollow(app))[0][2], { what: 'square picked' });
-  assert.equal(await disabled(app, '#add-plan-btn'), true, 'it is planned already');
-  await app.click('#add-done-btn');
+  await app.evaluate(`api.listCategories().then(([c]) => api.startUnit({ categoryId: c.id, taskName: '三體' }))`);
+  await app.waitFor(async () => (await app.text('#running-task')) === '當前選定任務：讀書-三體', { what: 'timer running' });
+  await selectSquare(app, '#today-detail', '三體', 'hollow');
+  assert.equal(await disabled(app, '#add-plan-btn'), true, 'nothing is picked on the start card');
+  assert.equal(await disabled(app, '#add-done-btn'), true, 'nothing is picked on the start card');
+  await app.click(action('#today-detail', 'complete'));
   await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'unit counted' });
   assert.deepEqual(await hollow(app), []);
-  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '讀書', count: 1, tasks: [{ name: '三體', count: '×1' }] }]);
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '讀書', count: 1, tasks: [{ name: '三體', count: 1 }] }]);
 });
 
 test('renaming and deleting a category updates the pickers but keeps the day record', async (t) => {
@@ -261,7 +284,7 @@ test('renaming and deleting a category updates the pickers but keeps the day rec
   await app.click('.manage-block[data-category="編程"] .manage-row.category [data-action=delete]');
   await app.waitFor(async () => !(await manageHas(app, '編程')), { what: 'delete redrawn' });
   assert.deepEqual(await chipNames(app), ['日語']);
-  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '編程', count: 1, tasks: [{ name: 'React學習', count: '×1' }] }]);
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '編程', count: 1, tasks: [{ name: 'React學習', count: 1 }] }]);
   t.diagnostic(`screenshot: ${await app.screenshot('manage')}`);
 });
 
@@ -528,7 +551,7 @@ test('plans: checking one off strikes it through, and the day\'s plans stay in t
   // the done plan counts as a unit of 日語 today, and unchecking takes it back
   await openTab(app, 'today');
   await app.waitFor(async () => (await app.text('#today-total')) === '1 個單位', { what: 'unit from the done plan' });
-  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '日語', count: 1, tasks: [{ name: '五十音', count: '×1' }, { name: '聽力', count: '' }] }]);
+  assert.deepEqual(await dayView(app, '#today-detail'), [{ category: '日語', count: 1, tasks: [{ name: '五十音', count: 1 }, { name: '聽力', count: 0 }] }]);
   assert.deepEqual(await hollow(app), [['日語', '聽力', false]], 'the open plan is a hollow square');
   await openTodayPlans(app);
   await app.click(`${planRow('日語', '聽力')} .plan-done`);

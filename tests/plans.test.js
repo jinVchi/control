@@ -115,7 +115,7 @@ test('days with plans are kept in the history like days with units, done or not'
 });
 
 // A day's units as [category, task, count] rows.
-const units = (store, day = DAY) => store.getDay(day).byCategory.flatMap((c) => c.tasks.map((t) => [c.name, t.name, t.units]));
+const units = (store, day = DAY) => store.getDay(day).byCategory.flatMap((c) => c.tasks.map((t) => [c.name, t.name, t.unitIds.length]));
 
 test("checking a plan off adds a unit to its category on the plan's day; unchecking takes it back", () => {
   const store = createStore(':memory:');
@@ -186,6 +186,20 @@ test('a unit can be planned for a category alone, without a task', () => {
   assert.deepEqual(view(store), [['日語', ['']]]);
   store.setPlanDone(plan.id, true);
   assert.deepEqual(units(store), [['日語', null, 1]]);
+});
+
+test("deleting a done plan's unit deletes the plan too, and leaves the others alone", () => {
+  const store = createStore(':memory:');
+  const ja = store.addCategory('日語');
+  const a = store.addPlan(DAY, ja.id, '五十音');
+  const b = store.addPlan(DAY, ja.id, '五十音');
+  store.setPlanDone(a.id, true);
+  store.setPlanDone(b.id, true);
+
+  store.deleteUnit(store.getDay(DAY).byCategory[0].tasks[0].unitIds[0]);
+
+  assert.deepEqual(store.listPlans(DAY)[0].plans, [{ id: b.id, text: '五十音', done: true }]);
+  assert.deepEqual(units(store), [['日語', '五十音', 1]]);
 });
 
 const NINE = { startedAt: new Date(2026, 11, 7, 9, 0), endedAt: new Date(2026, 11, 7, 9, 35) };

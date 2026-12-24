@@ -25,9 +25,9 @@ export const useDays = create((set, get) => ({
     if (get().historyDate === date) set({ history, historyPlans });
   },
 
-  // unit = { date, categoryId, taskName? } to add; { date, categoryId, taskId } to remove.
   // A unit done today on the start card's { categoryId, taskName }; a newly typed task then exists.
   addUnitToday: (choice) => attempt(async () => api.addUnit({ date: await api.today(), ...choice })).then(refreshEverything),
+  // unit = { date, categoryId, taskName? }
   addUnit: (unit) => attempt(() => api.addUnit(unit)).then(refreshDays),
-  removeUnit: (unit) => attempt(() => api.removeUnit(unit)).then(refreshDays),
+  deleteUnit: (id) => attempt(() => api.deleteUnit(id)).then(refreshEverything), // a done plan goes with its unit
 }));

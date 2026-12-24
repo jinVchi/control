@@ -11,7 +11,7 @@ export function withPending(byCategory, planGroups, categories) {
     for (const plan of open) {
       const name = plan.text || null;
       let row = block.tasks.find((t) => t.name === name);
-      if (!row) block.tasks.push((row = { taskId: null, name, units: 0, pending: [] }));
+      if (!row) block.tasks.push((row = { taskId: null, name, unitIds: [], pending: [] }));
       row.pending.push(plan.id);
     }
     block.tasks.sort((a, b) => (a.name === null) - (b.name === null));
